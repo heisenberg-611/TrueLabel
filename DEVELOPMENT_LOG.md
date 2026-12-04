@@ -1610,3 +1610,16 @@
    - Added `saveSession()` in `src/areas/identity/controllers/auth.controller.ts` so `demoSwitchRole`, `handleLogin`, and `handleRegister` await `req.session.save()` before issuing `302 /`, and cleared `connect.sid` on `handleLogout`.
 - **Verification**:
   - `./node_modules/.bin/tsc --noEmit`, `npm run build`, `npm test`, and `DB_TYPE=sqljs npm run test:e2e`.
+
+---
+
+### Entry 074 | 2026-12-04 08:08:00 +06:00 | Deployment: Vercel Serverless Adapter & Shared App Setup
+
+**What**: Added Vercel serverless deployment support while keeping local and container execution (`src/main.ts`) intact:
+1. **Shared Bootstrap (`src/app.setup.ts`)**:
+   - Extracted Express middleware, Handlebars view/partial/helper registration, `RedisSessionStore`, CSRF guard, and OneSignal public template locals into `configureApp(app)` in `src/app.setup.ts`, avoiding code duplication between `src/main.ts` and `api/index.ts`.
+2. **Vercel Serverless Entrypoint & Config (`api/index.ts`, `vercel.json`, `.vercelignore`)**:
+   - Added `api/index.ts` caching the initialized `NestExpressApplication` across warm serverless invocations and forwarding requests to the underlying Express adapter without `app.listen()`.
+   - Configured `vercel.json` (`buildCommand: "npm run build"`, `includeFiles: "{src/**/*.hbs,public/**}"`, `no-cache` headers for service workers/manifest, and `/(.*) -> /api` rewrite) plus `.vercelignore` to exclude local SQLite, test, and reference directories.
+- **Verification**:
+  - `./node_modules/.bin/tsc --noEmit`, `tsc --noEmit api/index.ts`, `npm run build`, `npm test`, and `DB_TYPE=sqljs npm run test:e2e`.

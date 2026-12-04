@@ -1,0 +1,16 @@
+node_modules
+dist
+coverage
+storage
+truelabel_dev.sqlite
+*.sqlite
+*.sqlite3
+*.db
+.env
+.env.local
+.env.*.local
+test
+a90.com
+fontsight.xyz
+*.pdf
+*.tex
