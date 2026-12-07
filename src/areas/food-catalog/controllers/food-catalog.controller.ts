@@ -18,6 +18,7 @@ import {
 } from '@nestjs/common';
 import { Request, Response } from 'express';
 import { CatalogService } from '../services/catalog.service';
+import { buildScoreMeterViewModel } from '../services/score-presentation.helper';
 import { IngredientAnalyzerService } from '../services/ingredient-analyzer.service';
 import { FoodScoreBreakdown, FoodScoreService, ScoreHistoryViewItem } from '../services/food-score.service';
 import { PreferenceService } from '../../personal-food/services/preference.service';
@@ -106,24 +107,118 @@ export class FoodCatalogController {
   @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
   @Render('areas/food-catalog/views/index')
   async getCatalog(@Query() searchDto: SearchFoodProductDto, @Req() req: Request) {
-    const { items, total, page, totalPages } =
-      await this.catalogService.searchAndFilter(searchDto);
-    const filterOptions = await this.catalogService.getFilterOptions();
+    const filterOptionsPromise = this.catalogService.getFilterOptions();
+    const userProfilePromise =
+      req.session?.user && req.session.user.role === 'consumer'
+        ? this.preferenceService.findByUserId(req.session.user.id)
+        : Promise.resolve(null);
 
-    let userProfile = null;
-    if (req.session?.user && req.session.user.role === 'consumer') {
-      userProfile = await this.preferenceService.findByUserId(req.session.user.id);
+    let items: any[] = [];
+    let total = 0;
+    let page = Math.max(1, searchDto.page || 1);
+    let totalPages = 1;
+    let filterOptions: { categories: string[]; dietaryTags: string[] };
+    let userProfile: any = null;
+    let annotatedItems: any[] = [];
+
+    if (searchDto.safety) {
+      const [resolvedFilters, resolvedProfile] = await Promise.all([
+        filterOptionsPromise,
+        userProfilePromise,
+      ]);
+
+      filterOptions = resolvedFilters;
+      userProfile = resolvedProfile;
+
+      if (userProfile && req.session?.user?.id) {
+        const loadAllActive = async () =>
+          typeof (this.catalogService as any).loadAllActiveCatalogProducts === 'function'
+            ? (this.catalogService as any).loadAllActiveCatalogProducts()
+            : (await this.catalogService.searchAndFilter({ limit: 50 })).items;
+
+        if (typeof (this.preferenceService as any).getConsumerSafetySummary === 'function') {
+          const summary = await (this.preferenceService as any).getConsumerSafetySummary(
+            req.session.user.id,
+            loadAllActive,
+            userProfile,
+          );
+          const targetIds: number[] =
+            searchDto.safety === 'safe'
+              ? summary.safeProductIds
+              : summary.flaggedProductIds;
+
+          const catalogResult = await this.catalogService.searchAndFilter(searchDto, {
+            productIds: targetIds,
+          });
+          items = catalogResult.items;
+          total = catalogResult.total;
+          page = catalogResult.page;
+          totalPages = catalogResult.totalPages;
+          annotatedItems = items.map((prod) => ({
+            ...prod,
+            userConflict: this.preferenceService.evaluateProductConflict(userProfile, prod),
+            scoreMeter: buildScoreMeterViewModel(prod.qualityScore, prod.status),
+          }));
+        } else {
+          const firstPage = await this.catalogService.searchAndFilter({
+            ...searchDto,
+            page: 1,
+            limit: 50,
+          });
+          const allItems = [...firstPage.items];
+          const evaluated = allItems.map((prod) => ({
+            ...prod,
+            userConflict: this.preferenceService.evaluateProductConflict(userProfile, prod),
+            scoreMeter: buildScoreMeterViewModel(prod.qualityScore, prod.status),
+          }));
+          const matching = evaluated.filter((item) =>
+            searchDto.safety === 'safe'
+              ? Boolean(item.userConflict?.isSafeForUser)
+              : Boolean(
+                  item.userConflict &&
+                    (item.userConflict.hasAllergenConflict ||
+                      item.userConflict.hasDietaryConflict ||
+                      !item.userConflict.isSafeForUser),
+                ),
+          );
+          const pageSize = Math.max(1, Math.min(50, searchDto.limit || 12));
+          total = matching.length;
+          totalPages = Math.max(1, Math.ceil(total / pageSize));
+          page = Math.min(page, totalPages);
+          const startIdx = (page - 1) * pageSize;
+          annotatedItems = matching.slice(startIdx, startIdx + pageSize);
+        }
+      } else {
+        total = 0;
+        page = 1;
+        totalPages = 1;
+        annotatedItems = [];
+      }
+    } else {
+      const [catalogResult, resolvedFilters, resolvedProfile] = await Promise.all([
+        this.catalogService.searchAndFilter(searchDto),
+        filterOptionsPromise,
+        userProfilePromise,
+      ]);
+
+      items = catalogResult.items;
+      total = catalogResult.total;
+      page = catalogResult.page;
+      totalPages = catalogResult.totalPages;
+      filterOptions = resolvedFilters;
+      userProfile = resolvedProfile;
+
+      annotatedItems = items.map((prod) => {
+        const conflict = userProfile
+          ? this.preferenceService.evaluateProductConflict(userProfile, prod)
+          : null;
+        return {
+          ...prod,
+          userConflict: conflict,
+          scoreMeter: buildScoreMeterViewModel(prod.qualityScore, prod.status),
+        };
+      });
     }
-
-    const annotatedItems = items.map((prod) => {
-      const conflict = userProfile
-        ? this.preferenceService.evaluateProductConflict(userProfile, prod)
-        : null;
-      return {
-        ...prod,
-        userConflict: conflict,
-      };
-    });
 
     const normalizedMinScore =
       searchDto.minScore !== undefined &&
@@ -133,6 +228,9 @@ export class FoodCatalogController {
       Number(searchDto.minScore) > 0
         ? Number(searchDto.minScore)
         : '';
+
+    const normalizedSort =
+      searchDto.sort && searchDto.sort !== 'newest' ? searchDto.sort : '';
 
     return {
       title: 'Food Catalog & Transparency Score — TrueLabel',
@@ -144,7 +242,9 @@ export class FoodCatalogController {
       query: searchDto.q || '',
       selectedCategory: searchDto.category || '',
       selectedTag: searchDto.tag || '',
+      selectedSafety: searchDto.safety || '',
       minScore: normalizedMinScore,
+      currentSort: normalizedSort,
       categories: filterOptions.categories,
       dietaryTags: filterOptions.dietaryTags,
       user: req.session?.user || null,
@@ -605,12 +705,18 @@ export class FoodCatalogController {
           .catch(() => null)
       : null;
 
+    const scoreMeter = buildScoreMeterViewModel(
+      scoreBreakdown?.totalScore ?? product.qualityScore,
+      product.status,
+    );
+
     return {
       title: `${product.name} (${product.brand}) — TrueLabel`,
       activeNav: 'catalog',
       product,
       ingredientAnalysis,
       scoreBreakdown,
+      scoreMeter,
       scoreHistory,
       scoringConfig,
       allergens,

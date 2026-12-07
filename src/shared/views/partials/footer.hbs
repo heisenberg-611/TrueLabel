@@ -1,110 +1,76 @@
-<footer class="bg-white border-t border-slate-200 mt-auto pt-10 pb-8 text-slate-700">
-  <div class="container mx-auto px-4 max-w-7xl space-y-8">
-    
-    <!-- Top Row: Brand & Sitemap Columns -->
-    <div class="grid grid-cols-1 md:grid-cols-4 gap-8 pb-8 border-b border-slate-100">
-      
+<footer class="tl-forest-footer mt-auto text-white border-t border-emerald-950">
+  <div class="container mx-auto px-4 max-w-7xl pt-12 pb-8 space-y-8">
+    <!-- Top Row: Brand & 4 Sitemap Columns (FoodFacts-inspired deep forest layout) -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-8 pb-8 border-b border-white/15">
       <!-- Brand & Mission -->
-      <div class="space-y-3 md:col-span-1">
-        <a href="/" class="inline-block group" aria-label="TrueLabel Home">
+      <div class="space-y-4 lg:col-span-2">
+        <a href="/" class="inline-block px-3.5 py-2 rounded-xl bg-white/95 dark:bg-slate-900/95 shadow-sm group" aria-label="TrueLabel Home">
           <img
             src="/images/logo.png"
             alt="TrueLabel — Food Quality, Safety & Diet"
             width="160"
             height="108"
-            class="brand-logo-light h-20 w-auto object-contain transition-opacity duration-200 group-hover:opacity-90"
+            class="brand-logo-light h-14 w-auto object-contain transition-opacity duration-200 group-hover:opacity-90"
           />
           <img
             src="/images/logo-dark.png"
             alt="TrueLabel — Food Quality, Safety & Diet"
             width="160"
             height="108"
-            class="brand-logo-dark h-20 w-auto object-contain transition-opacity duration-200 group-hover:opacity-90"
+            class="brand-logo-dark h-14 w-auto object-contain transition-opacity duration-200 group-hover:opacity-90"
           />
         </a>
-        <p class="text-xs text-slate-500 leading-relaxed">
-          National food transparency, forensic ingredient analysis, explainable quality scoring, and regulatory accreditation verification platform.
+        <p class="text-xs sm:text-sm text-emerald-100/85 leading-relaxed max-w-md">
+          Clear, evidence-backed answers on what is actually inside packaged food. Built to help households spot concealed allergens, decode additives, and verify regulatory licences.
         </p>
-        <div class="flex items-center gap-2 pt-1">
-          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-200">
-            <span class="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse"></span>
-            Platform Live
+        <div class="flex flex-wrap items-center gap-2.5 pt-1">
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-ff-lime text-ff-forestDark">
+            <span class="w-1.5 h-1.5 rounded-full bg-ff-forestDark animate-pulse"></span>
+            Live catalog active
           </span>
-          <span class="text-[11px] font-mono text-slate-400">Release v1.0</span>
+          <span class="text-[11px] font-mono text-emerald-200/70">Release v1.0</span>
         </div>
       </div>
 
       <!-- Column 1: Food Discovery -->
-      <div class="space-y-2.5">
-        <div class="text-xs font-bold uppercase tracking-wider text-slate-900">Food Discovery</div>
-        <ul class="space-y-1.5 text-xs">
-          <li>
-            <a href="/" class="hover:text-emerald-700 transition-colors">Home Landing</a>
-          </li>
-          <li>
-            <a href="/catalog" class="hover:text-emerald-700 transition-colors">Food Catalog Directory</a>
-          </li>
-          <li>
-            <a href="/catalog?tag=Vegan" class="hover:text-emerald-700 transition-colors">Vegan Packaged Foods</a>
-          </li>
-          <li>
-            <a href="/catalog?tag=Gluten-Free" class="hover:text-emerald-700 transition-colors">Gluten-Free Verification</a>
-          </li>
-          <li>
-            <a href="/catalog?category=Dairy%20%26%20Plant%20Milks" class="hover:text-emerald-700 transition-colors">Dairy & Plant Milks</a>
-          </li>
+      <div class="space-y-3">
+        <div class="text-xs font-bold text-ff-lime">Food Discovery</div>
+        <ul class="space-y-2 text-xs text-emerald-100/85">
+          <li><a href="/" class="hover:text-ff-lime transition-colors">Home landing</a></li>
+          <li><a href="/catalog" class="hover:text-ff-lime transition-colors">Food catalog</a></li>
+          <li><a href="/catalog/scan" class="hover:text-ff-lime transition-colors">Scan barcode (OCR)</a></li>
+          <li><a href="/catalog/compare" class="hover:text-ff-lime transition-colors">Compare foods</a></li>
+          <li><a href="/community/feed" class="hover:text-ff-lime transition-colors">Community Q&amp;A</a></li>
         </ul>
       </div>
 
-      <!-- Column 2: Safety & Accreditations -->
-      <div class="space-y-2.5">
-        <div class="text-xs font-bold uppercase tracking-wider text-slate-900">Safety & Standards</div>
-        <ul class="space-y-1.5 text-xs">
-          <li>
-            <a href="/safety/documents" class="hover:text-emerald-700 transition-colors">Verified Accreditations</a>
-          </li>
-          <li>
-            <a href="/safety/licence/verify" class="hover:text-emerald-700 transition-colors">Verify Manufacturer Licence</a>
-          </li>
-          <li>
-            <a href="/safety/documents/upload" class="hover:text-emerald-700 transition-colors">Submit Regulatory Cert</a>
-          </li>
-          <li>
-            <a href="/safety/documents?status=pending" class="hover:text-amber-800 transition-colors">Inspector Audit Queue</a>
-          </li>
-          <li>
-            <a href="/about" class="hover:text-emerald-700 transition-colors">About Our Standards</a>
-          </li>
+      <!-- Column 2: Safety & Tools -->
+      <div class="space-y-3">
+        <div class="text-xs font-bold text-ff-lime">Safety &amp; Tools</div>
+        <ul class="space-y-2 text-xs text-emerald-100/85">
+          <li><a href="/safety/documents" class="hover:text-ff-lime transition-colors">Verified accreditations</a></li>
+          <li><a href="/safety/licence/verify" class="hover:text-ff-lime transition-colors">Verify manufacturer licence</a></li>
+          <li><a href="/safety/batches" class="hover:text-ff-lime transition-colors">Batch &amp; expiry checker</a></li>
+          <li><a href="/personal/profile" class="hover:text-ff-lime transition-colors">Dietary &amp; allergen profile</a></li>
+          <li><a href="/about" class="hover:text-ff-lime transition-colors">About our standards</a></li>
         </ul>
       </div>
 
-      <!-- Column 3: Legal & Public Policies -->
-      <div class="space-y-2.5">
-        <div class="text-xs font-bold uppercase tracking-wider text-slate-900">Legal & Governance</div>
-        <ul class="space-y-1.5 text-xs">
-          <li>
-            <a href="/terms" class="hover:text-emerald-700 transition-colors">Terms of Service</a>
-          </li>
-          <li>
-            <a href="/privacy" class="hover:text-emerald-700 transition-colors">Privacy & Health Data Policy</a>
-          </li>
-          <li>
-            <a href="/cache-policy" class="hover:text-emerald-700 transition-colors">Cache, Cookies & Storage</a>
-          </li>
-          <li>
-            <a href="/personal/profile" class="hover:text-emerald-700 transition-colors">My Dietary & Allergen Profile</a>
-          </li>
-          <li>
-            <a href="/contact" class="hover:text-emerald-700 transition-colors">Contact & Regulatory Desk</a>
-          </li>
+      <!-- Column 3: Legal & Governance -->
+      <div class="space-y-3">
+        <div class="text-xs font-bold text-ff-lime">Legal &amp; Governance</div>
+        <ul class="space-y-2 text-xs text-emerald-100/85">
+          <li><a href="/terms" class="hover:text-ff-lime transition-colors">Terms of service</a></li>
+          <li><a href="/privacy" class="hover:text-ff-lime transition-colors">Privacy &amp; health data policy</a></li>
+          <li><a href="/cache-policy" class="hover:text-ff-lime transition-colors">Cache, cookies &amp; storage</a></li>
+          <li><a href="/contact" class="hover:text-ff-lime transition-colors">Contact &amp; regulatory desk</a></li>
         </ul>
       </div>
-
     </div>
 
     <!-- Official Non-Functional Requirement Disclaimer (Mandated by Project Proposal) -->
-    <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 text-slate-500 text-xs leading-relaxed space-y-1">
-      <div class="font-bold text-slate-800">Important Food Safety & Health Notice:</div>
+    <div class="p-4 rounded-2xl bg-white/5 border border-white/15 text-emerald-100/85 text-xs leading-relaxed space-y-1">
+      <div class="font-bold text-ff-lime">Important Food Safety &amp; Health Notice</div>
       <p>
         TrueLabel scores, ingredient analyses, and dietary indicators are informational tools derived from packaged
         labels and rule calculations. They do not constitute official food-safety advice, medical diagnosis, or
@@ -112,14 +78,15 @@
         packaging and consult qualified healthcare professionals.
       </p>
     </div>
+  </div>
 
-    <!-- Bottom Copyright & Regulatory Architecture Bar -->
-    <div class="flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] text-slate-400">
-      <div>&copy; 2026 TrueLabel Platform · National Food Quality, Safety & Diet Intelligence Architecture.</div>
-      <div class="text-slate-400 font-mono">
+  <!-- Signature FoodFacts-Inspired Lime Legal Bar -->
+  <div class="bg-ff-lime text-ff-forestDark py-3 px-4">
+    <div class="container mx-auto max-w-7xl flex flex-col sm:flex-row items-center justify-between gap-2 text-xs font-bold">
+      <div>&copy; 2026 TrueLabel Platform · Independent Food Quality, Safety &amp; Diet Intelligence</div>
+      <div class="font-mono text-[11px]">
         BSTI · BFSA · FDA Accreditation Standards
       </div>
     </div>
-
   </div>
 </footer>

@@ -7,6 +7,7 @@ export const DOMAIN_EVENTS = {
   DOCUMENT_CHANGED: 'truelabel.document.changed',
   REVIEW_CHANGED: 'truelabel.review.changed',
   REPORT_CHANGED: 'truelabel.report.changed',
+  PREFERENCE_CHANGED: 'truelabel.preference.changed',
 } as const;
 
 export interface ProductChangedEvent {
@@ -39,4 +40,8 @@ export interface ReviewChangedEvent {
 export interface ReportChangedEvent {
   productId: number;
   reportId?: number;
+}
+
+export interface PreferenceChangedEvent {
+  userId: number;
 }

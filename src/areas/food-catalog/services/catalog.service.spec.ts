@@ -371,6 +371,74 @@ describe('CatalogService (Unit Tests)', () => {
         { minScore: 80 },
       );
     });
+
+    it('should order results by qualityScore DESC when sort=score_desc is passed', async () => {
+      // Arrange
+      const mockQueryBuilder = {
+        leftJoinAndSelect: jest.fn().mockReturnThis(),
+        where: jest.fn().mockReturnThis(),
+        andWhere: jest.fn().mockReturnThis(),
+        orderBy: jest.fn().mockReturnThis(),
+        addOrderBy: jest.fn().mockReturnThis(),
+        skip: jest.fn().mockReturnThis(),
+        take: jest.fn().mockReturnThis(),
+        getManyAndCount: jest.fn().mockResolvedValue([[mockProduct], 1]),
+      };
+      (productRepo.createQueryBuilder as jest.Mock).mockReturnValue(mockQueryBuilder);
+
+      // Act
+      await service.searchAndFilter({ sort: 'score_desc', limit: 6 });
+
+      // Assert
+      expect(mockQueryBuilder.orderBy).toHaveBeenCalledWith('product.qualityScore', 'DESC');
+      expect(mockQueryBuilder.addOrderBy).toHaveBeenCalledWith('product.createdAt', 'DESC');
+    });
+
+    it('should order results by qualityScore ASC and name ASC for score_asc and name_asc sorts', async () => {
+      // Arrange
+      const mockQueryBuilder = {
+        leftJoinAndSelect: jest.fn().mockReturnThis(),
+        where: jest.fn().mockReturnThis(),
+        andWhere: jest.fn().mockReturnThis(),
+        orderBy: jest.fn().mockReturnThis(),
+        addOrderBy: jest.fn().mockReturnThis(),
+        skip: jest.fn().mockReturnThis(),
+        take: jest.fn().mockReturnThis(),
+        getManyAndCount: jest.fn().mockResolvedValue([[mockProduct], 1]),
+      };
+      (productRepo.createQueryBuilder as jest.Mock).mockReturnValue(mockQueryBuilder);
+
+      // Act
+      await service.searchAndFilter({ sort: 'score_asc' });
+      expect(mockQueryBuilder.orderBy).toHaveBeenCalledWith('product.qualityScore', 'ASC');
+
+      await service.searchAndFilter({ sort: 'name_asc' });
+      expect(mockQueryBuilder.orderBy).toHaveBeenCalledWith('product.name', 'ASC');
+    });
+
+    it('should filter by productIds IN clause and short-circuit when productIds is empty', async () => {
+      const mockQueryBuilder = {
+        leftJoinAndSelect: jest.fn().mockReturnThis(),
+        where: jest.fn().mockReturnThis(),
+        andWhere: jest.fn().mockReturnThis(),
+        orderBy: jest.fn().mockReturnThis(),
+        skip: jest.fn().mockReturnThis(),
+        take: jest.fn().mockReturnThis(),
+        getManyAndCount: jest.fn().mockResolvedValue([[mockProduct], 1]),
+      };
+      (productRepo.createQueryBuilder as jest.Mock).mockReturnValue(mockQueryBuilder);
+
+      const empty = await service.searchAndFilter({}, { productIds: [] });
+      expect(empty.items).toEqual([]);
+      expect(empty.total).toBe(0);
+      expect(productRepo.createQueryBuilder).not.toHaveBeenCalled();
+
+      await service.searchAndFilter({}, { productIds: [5, 1] });
+      expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith(
+        'product.id IN (:...productIds)',
+        { productIds: [1, 5] },
+      );
+    });
   });
 
   describe('getQualityScoreTier (Quality Scoring & Tier Logic)', () => {

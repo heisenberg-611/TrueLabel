@@ -117,9 +117,15 @@ describe('HomeController', () => {
       expect(result.title).toContain('TrueLabel');
       expect(result.activeNav).toBe('home');
       expect(result.featuredProducts).toHaveLength(1);
+      expect(result.leadProduct).toBeDefined();
+      expect(result.dossierScoreMeter.tierIndex).toBe(5);
+      expect(result.exploreCategories).toHaveLength(2);
       expect(result.stats.products).toBe(1);
       expect(result.stats.documents).toBe(5);
-      expect(catalogService.searchAndFilter).toHaveBeenCalledWith({ limit: 4 });
+      expect(catalogService.searchAndFilter).toHaveBeenCalledWith({ limit: 5 });
+      expect(catalogService.searchAndFilter).toHaveBeenCalledWith({ sort: 'score_desc', limit: 6 });
+      expect(result.topAuditedProducts).toHaveLength(1);
+      expect(result.topAuditedProducts[0].scoreMeter.tierIndex).toBe(5);
       expect(documentService.getStatistics).toHaveBeenCalled();
       expect(preferenceService.findByUserId).not.toHaveBeenCalled();
     });
@@ -137,9 +143,40 @@ describe('HomeController', () => {
       const result = await controller.getHomePage(mockReq);
 
       expect(preferenceService.findByUserId).toHaveBeenCalledWith(10);
+      expect(catalogService.searchAndFilter).toHaveBeenCalledWith({ limit: 50 });
       expect(preferenceService.evaluateProductConflict).toHaveBeenCalledWith(mockProfile, mockProduct);
       expect(result.featuredProducts[0].userConflict).toEqual(mockConflict);
+      expect(result.roleInsights.userSafeProductsCount).toBe(1);
+      expect(result.roleInsights.userAllergenConflictsCount).toBe(0);
+      expect(result.roleInsights.userScreenedProductsCount).toBe(1);
       expect(result.user).toEqual(mockUser);
+    });
+
+    it('should count both allergen and dietary conflicts inside Flagged while keeping Safe Foods accurate', async () => {
+      const mockUser = { id: 10, email: 'consumer@test.demo', role: 'consumer', name: 'Test Consumer' };
+      const mockProfile = { id: 5, userId: 10, allergies: ['Peanut'], dietaryPreferences: ['Vegan'] };
+      const pSafe = { ...mockProduct, id: 1, name: 'Oat Milk' };
+      const pAllergen = { ...mockProduct, id: 2, name: 'Peanut Butter' };
+      const pDietary = { ...mockProduct, id: 3, name: 'Dal Makhani' };
+
+      (catalogService.searchAndFilter as jest.Mock).mockResolvedValue({
+        items: [pSafe, pAllergen, pDietary],
+        total: 3,
+        page: 1,
+        totalPages: 1,
+      });
+      preferenceService.findByUserId = jest.fn().mockResolvedValue(mockProfile);
+      preferenceService.evaluateProductConflict = jest.fn().mockImplementation((_prof, prod) => {
+        if (prod.id === 1) return { hasAllergenConflict: false, hasDietaryConflict: false, isSafeForUser: true };
+        if (prod.id === 2) return { hasAllergenConflict: true, hasDietaryConflict: false, isSafeForUser: false };
+        return { hasAllergenConflict: false, hasDietaryConflict: true, isSafeForUser: false };
+      });
+
+      const result = await controller.getHomePage({ session: { user: mockUser } } as any);
+
+      expect(result.roleInsights.userSafeProductsCount).toBe(1);
+      expect(result.roleInsights.userAllergenConflictsCount).toBe(2);
+      expect(result.roleInsights.userScreenedProductsCount).toBe(3);
     });
 
     it('should query manufacturer documents when manufacturer user is logged in', async () => {

@@ -66,10 +66,33 @@ describe('Food Catalog, Ingredient Analysis & Food Comparison (E2E Integration T
     expect(filtered.text).toContain('80/100');
 
     const emptyParams = await request(app.getHttpServer())
-      .get('/catalog?q=&category=&tag=&minScore=')
+      .get('/catalog?q=&category=&tag=&minScore=&sort=&safety=')
       .expect(200);
 
     expect(emptyParams.text).toContain('Food Catalog & Transparency Discovery');
+
+    const sortedDesc = await request(app.getHttpServer())
+      .get('/catalog?sort=score_desc')
+      .expect(200);
+
+    expect(sortedDesc.text).toContain('option value="score_desc" selected');
+    expect(sortedDesc.text).toContain('Highest score');
+  });
+
+  it('GET /catalog?safety=safe and ?safety=flagged filter personal catalog results accurately for signed-in consumers', async () => {
+    const agent = request.agent(app.getHttpServer());
+    await agent.get('/auth/switch-role/consumer').expect(302);
+
+    const homeRes = await agent.get('/').expect(200);
+    expect(homeRes.text).toContain('/catalog?safety=safe');
+    expect(homeRes.text).toContain('/catalog?safety=flagged');
+
+    const safeRes = await agent.get('/catalog?safety=safe').expect(200);
+    expect(safeRes.text).toContain('Safe for your profile');
+    expect(safeRes.text).not.toContain('Allergen alert');
+
+    const flaggedRes = await agent.get('/catalog?safety=flagged').expect(200);
+    expect(flaggedRes.text).toContain('Flagged by your allergen or diet rules');
   });
 
   it('GET /catalog/barcode/7394376311482 should redirect to product detail page', async () => {

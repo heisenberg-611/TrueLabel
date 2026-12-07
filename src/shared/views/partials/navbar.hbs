@@ -1,4 +1,4 @@
-<header class="bg-white border-b border-slate-200 sticky top-0 z-[60] shadow-[0_1px_3px_rgba(15,23,42,0.03)]">
+<header class="bg-[#FBF7EC]/95 dark:bg-[#0a1913]/95 backdrop-blur-md border-b border-[#E0DCCB] dark:border-emerald-950/80 sticky top-0 z-[60] shadow-[0_1px_3px_rgba(14,59,46,0.05)]">
   <div class="container mx-auto px-3 sm:px-4 max-w-7xl h-16 flex items-center justify-between gap-2 sm:gap-4">
     
     <!-- Left: Brand Logo & Primary Navigation -->
@@ -42,81 +42,45 @@
         </div>
       </a>
 
-      <!-- Desktop Primary Links — Concise role-tailored navigation (max 6 links, single-line) -->
-      <nav class="hidden lg:flex items-center gap-0.5 xl:gap-1 text-xs font-bold text-slate-600">
-        <a href="/" class="whitespace-nowrap px-2.5 xl:px-3 py-2 rounded-md hover:text-slate-950 hover:bg-slate-100 transition-colors {{#if (eq activeNav 'home')}}text-emerald-700 bg-emerald-50/70 font-extrabold{{/if}}">
+      <!-- Desktop Primary Links — Essential links only (max 5); secondary & tool links live in User Dropdown -->
+      <nav class="hidden lg:flex items-center gap-1 text-xs font-bold text-slate-600 dark:text-slate-300">
+        <a href="/" class="whitespace-nowrap px-3 py-2 rounded-full hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors {{#if (eq activeNav 'home')}}text-ff-forest dark:text-ff-lime bg-ff-lime/40 dark:bg-ff-forest font-extrabold{{/if}}">
           Home
         </a>
-        <a href="/community/feed" class="whitespace-nowrap px-2.5 xl:px-3 py-2 rounded-md hover:text-emerald-700 hover:bg-emerald-50 transition-colors {{#if (eq activeNav 'community')}}text-emerald-700 bg-emerald-50 font-extrabold{{/if}}">Community</a>
-        <a href="/catalog" class="whitespace-nowrap px-2.5 xl:px-3 py-2 rounded-md hover:text-slate-950 hover:bg-slate-100 transition-colors {{#if (eq activeNav 'catalog')}}text-emerald-700 bg-emerald-50/70 font-extrabold{{/if}}">
+        <a href="/catalog" class="whitespace-nowrap px-3 py-2 rounded-full hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors {{#if (eq activeNav 'catalog')}}text-ff-forest dark:text-ff-lime bg-ff-lime/40 dark:bg-ff-forest font-extrabold{{/if}}">
           Food Catalog
         </a>
-        <a href="/catalog/compare" class="whitespace-nowrap px-2.5 xl:px-3 py-2 rounded-md hover:text-slate-950 hover:bg-slate-100 transition-colors {{#if (eq activeNav 'compare')}}text-emerald-700 bg-emerald-50/70 font-extrabold{{/if}}">
+        <a href="/catalog/compare" class="whitespace-nowrap px-3 py-2 rounded-full hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors {{#if (eq activeNav 'compare')}}text-ff-forest dark:text-ff-lime bg-ff-lime/40 dark:bg-ff-forest font-extrabold{{/if}}">
           Compare
+        </a>
+        <a href="/community/feed" class="whitespace-nowrap px-3 py-2 rounded-full hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors {{#if (eq activeNav 'community')}}text-ff-forest dark:text-ff-lime bg-ff-lime/40 dark:bg-ff-forest font-extrabold{{/if}}">
+          Community
         </a>
 
         {{#if (eq user.role "consumer")}}
-          {{!-- Consumer: Dietary Profile, Watchlist (includes History & Alerts tabs), Dashboard (secondary links in account menu) --}}
-          <a href="/personal/profile" class="whitespace-nowrap px-2.5 xl:px-3 py-2 rounded-md hover:text-emerald-700 hover:bg-emerald-50 transition-colors flex items-center gap-1.5 {{#if (eq activeNav 'profile')}}text-emerald-700 bg-emerald-50 font-extrabold{{else}}text-slate-700{{/if}}">
+          <a href="/personal/profile" class="whitespace-nowrap px-3 py-2 rounded-full hover:text-emerald-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 transition-colors flex items-center gap-1.5 {{#if (eq activeNav 'profile')}}text-ff-forest dark:text-ff-lime bg-ff-lime/40 dark:bg-ff-forest font-extrabold{{else}}text-slate-700 dark:text-slate-200{{/if}}">
             <span class="w-1.5 h-1.5 rounded-full bg-emerald-600 shrink-0"></span>
             Dietary Profile
           </a>
-          <a href="/personal/watchlist" class="whitespace-nowrap px-2.5 xl:px-3 py-2 rounded-md hover:text-slate-950 hover:bg-slate-100 transition-colors {{#if (or (eq activeNav 'watchlist') (or (eq activeNav 'history') (eq activeNav 'notifications')))}}text-emerald-700 bg-emerald-50/70 font-extrabold{{/if}}">
-            Watchlist
-          </a>
-          <a href="/dashboard" class="whitespace-nowrap px-2.5 xl:px-3 py-2 rounded-md hover:text-slate-950 hover:bg-slate-100 transition-colors {{#if (eq activeNav 'dashboard')}}text-emerald-700 bg-emerald-50/70 font-extrabold{{/if}}">
-            Dashboard
-          </a>
 
         {{else if (eq user.role "manufacturer")}}
-          {{!-- Manufacturer: Safety Docs, Upload Cert, Dashboard (Verify Licence in account menu) --}}
-          <a href="/safety/documents" class="whitespace-nowrap px-2.5 xl:px-3 py-2 rounded-md hover:text-slate-950 hover:bg-slate-100 transition-colors {{#if (eq activeNav 'documents')}}text-emerald-700 bg-emerald-50/70 font-extrabold{{/if}}">
+          <a href="/safety/documents" class="whitespace-nowrap px-3 py-2 rounded-full hover:text-slate-950 hover:bg-slate-100 transition-colors {{#if (eq activeNav 'documents')}}text-ff-forest dark:text-ff-lime bg-ff-lime/40 dark:bg-ff-forest font-extrabold{{/if}}">
             Safety Docs
-          </a>
-          <a href="/safety/documents/upload" class="whitespace-nowrap px-2.5 xl:px-3 py-2 rounded-md hover:text-emerald-700 hover:bg-emerald-50 transition-colors flex items-center gap-1.5 {{#if (eq activeNav 'upload')}}text-emerald-700 bg-emerald-50 font-extrabold{{else}}text-slate-700{{/if}}">
-            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
-            Upload Cert
-          </a>
-          <a href="/dashboard" class="whitespace-nowrap px-2.5 xl:px-3 py-2 rounded-md hover:text-slate-950 hover:bg-slate-100 transition-colors {{#if (eq activeNav 'dashboard')}}text-emerald-700 bg-emerald-50/70 font-extrabold{{/if}}">
-            Dashboard
           </a>
 
         {{else if (eq user.role "inspector")}}
-          {{!-- Inspector: Safety Docs, Complaint Queue, Dashboard (Verify Licence in account menu) --}}
-          <a href="/safety/documents" class="whitespace-nowrap px-2.5 xl:px-3 py-2 rounded-md hover:text-slate-950 hover:bg-slate-100 transition-colors {{#if (eq activeNav 'documents')}}text-emerald-700 bg-emerald-50/70 font-extrabold{{/if}}">
-            Safety Docs
-          </a>
-          <a href="/community/reports/queue" class="whitespace-nowrap px-2.5 xl:px-3 py-2 rounded-md hover:text-slate-950 hover:bg-slate-100 transition-colors flex items-center gap-1.5 {{#if (eq activeNav 'complaints')}}text-emerald-700 bg-emerald-50/70 font-extrabold{{else}}text-slate-700{{/if}}">
+          <a href="/community/reports/queue" class="whitespace-nowrap px-3 py-2 rounded-full hover:text-slate-950 hover:bg-slate-100 transition-colors flex items-center gap-1.5 {{#if (eq activeNav 'complaints')}}text-ff-forest dark:text-ff-lime bg-ff-lime/40 dark:bg-ff-forest font-extrabold{{else}}text-slate-700 dark:text-slate-200{{/if}}">
             <span class="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0"></span>
             Complaint Queue
-          </a>
-          <a href="/dashboard" class="whitespace-nowrap px-2.5 xl:px-3 py-2 rounded-md hover:text-slate-950 hover:bg-slate-100 transition-colors {{#if (eq activeNav 'dashboard')}}text-emerald-700 bg-emerald-50/70 font-extrabold{{/if}}">
-            Dashboard
           </a>
 
         {{else if (eq user.role "admin")}}
-          {{!-- Admin: Complaint Queue, Food Rules, Admin Console (Docs, Verify Licence & Scoring in account menu) --}}
-          <a href="/community/reports/queue" class="whitespace-nowrap px-2.5 xl:px-3 py-2 rounded-md hover:text-slate-950 hover:bg-slate-100 transition-colors flex items-center gap-1.5 {{#if (eq activeNav 'complaints')}}text-emerald-700 bg-emerald-50/70 font-extrabold{{else}}text-slate-700{{/if}}">
-            <span class="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0"></span>
-            Complaint Queue
-          </a>
-          <a href="/admin/rules" class="whitespace-nowrap px-2.5 xl:px-3 py-2 rounded-md hover:text-slate-950 hover:bg-slate-100 transition-colors flex items-center gap-1.5 {{#if (eq activeNav 'rules')}}text-emerald-700 bg-emerald-50/70 font-extrabold{{else}}text-slate-700{{/if}}">
-            <span class="w-1.5 h-1.5 rounded-full bg-indigo-500 shrink-0"></span>
-            Food Rules
-          </a>
-          <a href="/dashboard" class="whitespace-nowrap px-2.5 xl:px-3 py-2 rounded-md hover:text-slate-950 hover:bg-slate-100 transition-colors {{#if (eq activeNav 'dashboard')}}text-emerald-700 bg-emerald-50/70 font-extrabold{{/if}}">
+          <a href="/dashboard" class="whitespace-nowrap px-3 py-2 rounded-full hover:text-slate-950 hover:bg-slate-100 transition-colors {{#if (eq activeNav 'dashboard')}}text-ff-forest dark:text-ff-lime bg-ff-lime/40 dark:bg-ff-forest font-extrabold{{/if}}">
             Admin Console
           </a>
 
         {{else}}
-          {{!-- Guest (not logged in): Safety Docs, Batch Check, Verify Licence --}}
-          <a href="/safety/documents" class="whitespace-nowrap px-2.5 xl:px-3 py-2 rounded-md hover:text-slate-950 hover:bg-slate-100 transition-colors {{#if (eq activeNav 'documents')}}text-emerald-700 bg-emerald-50/70 font-extrabold{{/if}}">
-            Safety Docs
-          </a>
-          <a href="/safety/batches" class="whitespace-nowrap px-2.5 xl:px-3 py-2 rounded-md hover:text-slate-950 hover:bg-slate-100 transition-colors {{#if (eq activeNav 'batches')}}text-emerald-700 bg-emerald-50/70 font-extrabold{{/if}}">
-            Batch Check
-          </a>
-          <a href="/safety/licence/verify" class="whitespace-nowrap px-2.5 xl:px-3 py-2 rounded-md hover:text-slate-950 hover:bg-slate-100 transition-colors {{#if (eq activeNav 'verify')}}text-emerald-700 bg-emerald-50/70 font-extrabold{{/if}}">
+          <a href="/safety/licence/verify" class="whitespace-nowrap px-3 py-2 rounded-full hover:text-slate-950 hover:bg-slate-100 transition-colors {{#if (eq activeNav 'verify')}}text-ff-forest dark:text-ff-lime bg-ff-lime/40 dark:bg-ff-forest font-extrabold{{/if}}">
             Verify Licence
           </a>
         {{/if}}
@@ -148,9 +112,9 @@
               {{#if user.name}}{{user.name.[0]}}{{else}}U{{/if}}
             </div>
 
-            <!-- Name and Role Pill -->
+            <!-- Name (First Name if Long) and Role Pill -->
             <div class="text-left hidden lg:block">
-              <div class="text-xs font-bold text-slate-900 leading-tight whitespace-nowrap">{{user.name}}</div>
+              <div class="text-xs font-bold text-slate-900 dark:text-slate-100 leading-tight whitespace-nowrap max-w-[110px] truncate" title="{{user.name}}">{{shortDisplayName user.name}}</div>
               <div class="text-[10px] uppercase font-bold tracking-wider {{#if (eq user.role 'consumer')}}text-blue-700{{else}}{{#if (eq user.role 'manufacturer')}}text-emerald-700{{else}}{{#if (eq user.role 'inspector')}}text-amber-700{{else}}text-slate-500{{/if}}{{/if}}{{/if}}">
                 {{user.role}}
               </div>
@@ -160,15 +124,15 @@
             <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
           </button>
 
-          <!-- Dropdown Menu -->
+          <!-- Dropdown Menu (All secondary & tool links live here) -->
           <div
             id="user-menu-dropdown"
-            class="hidden absolute right-0 mt-2 w-64 bg-white rounded-xl shadow-xl border border-slate-200 py-2 z-50 animate-fadeIn"
+            class="hidden absolute right-0 mt-2 w-72 max-h-[75vh] overflow-y-auto bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 py-2 z-50 animate-fadeIn"
           >
-            <!-- User Header -->
-            <div class="px-4 py-3 border-b border-slate-100">
-              <div class="text-xs font-extrabold text-slate-900">{{user.name}}</div>
-              <div class="text-xs text-slate-500 font-mono mt-0.5 truncate">{{user.email}}</div>
+            <!-- User Header (Full Name & Email) -->
+            <div class="px-4 py-3 border-b border-slate-100 dark:border-slate-800">
+              <div class="text-xs font-extrabold text-slate-900 dark:text-white">{{user.name}}</div>
+              <div class="text-xs text-slate-500 dark:text-slate-400 font-mono mt-0.5 truncate">{{user.email}}</div>
               <div class="mt-2">
                 <span class="inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider {{#if (eq user.role 'consumer')}}bg-blue-100 text-blue-800{{else}}{{#if (eq user.role 'manufacturer')}}bg-emerald-100 text-emerald-800{{else}}{{#if (eq user.role 'inspector')}}bg-amber-100 text-amber-800{{else}}bg-slate-100 text-slate-800{{/if}}{{/if}}{{/if}}">
                   Role: {{user.role}}
@@ -177,16 +141,17 @@
             </div>
 
             <!-- Role-Specific Shortcuts -->
-            <div class="py-1 text-xs text-slate-700">
-              <a href="/dashboard" class="flex items-center gap-2 px-4 py-2 hover:bg-slate-50 font-bold text-slate-900 border-b border-slate-100">
-                <svg class="w-4 h-4 text-slate-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path></svg>
+            <div class="py-1 text-xs text-slate-700 dark:text-slate-200">
+              <a href="/dashboard" class="flex items-center gap-2 px-4 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 font-bold text-slate-900 dark:text-white border-b border-slate-100 dark:border-slate-800">
+                <svg class="w-4 h-4 text-slate-700 dark:text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path></svg>
                 My Dashboard
               </a>
 
               {{#if (eq user.role "consumer")}}
+                <div class="px-4 pt-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Health &amp; Diet Tools</div>
                 <a href="/personal/profile" class="flex items-center gap-2 px-4 py-2 hover:bg-slate-50 font-medium">
                   <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
-                  My Dietary & Allergen Profile
+                  Dietary &amp; Allergen Profile
                 </a>
                 <a href="/personal/compatibility" class="flex items-center gap-2 px-4 py-2 hover:bg-slate-50 font-medium">
                   <span class="w-1.5 h-1.5 rounded-full bg-teal-600"></span>
@@ -200,6 +165,11 @@
                   <span class="w-1.5 h-1.5 rounded-full bg-emerald-700"></span>
                   Weekly Diet Plans
                 </a>
+                <a href="/safety/batches" class="flex items-center gap-2 px-4 py-2 hover:bg-slate-50 font-medium">
+                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+                  Batch &amp; Expiry Checker
+                </a>
+                <div class="px-4 pt-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 border-t border-slate-100 mt-1">Tracking &amp; Reports</div>
                 <a href="/personal/watchlist" class="flex items-center gap-2 px-4 py-2 hover:bg-slate-50 font-medium">
                   <span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span>
                   Food Watchlist
@@ -207,10 +177,6 @@
                 <a href="/personal/history" class="flex items-center gap-2 px-4 py-2 hover:bg-slate-50 font-medium">
                   <span class="w-1.5 h-1.5 rounded-full bg-slate-500"></span>
                   Scan &amp; Check History
-                </a>
-                <a href="/safety/batches" class="flex items-center gap-2 px-4 py-2 hover:bg-slate-50 font-medium">
-                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
-                  Batch &amp; Expiry Checker
                 </a>
                 <a href="/personal/notifications" class="flex items-center gap-2 px-4 py-2 hover:bg-slate-50 font-medium">
                   <span class="w-1.5 h-1.5 rounded-full bg-amber-600"></span>
@@ -223,6 +189,7 @@
               {{/if}}
 
               {{#if (or (eq user.role "manufacturer") (eq user.role "inspector") (eq user.role "admin"))}}
+                <div class="px-4 pt-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Safety &amp; Verification</div>
                 <a href="/safety/documents" class="flex items-center gap-2 px-4 py-2 hover:bg-slate-50 font-medium">
                   <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
                   Safety Documents
@@ -253,24 +220,15 @@
               {{/if}}
 
               {{#if (eq user.role "admin")}}
+                <div class="px-4 pt-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 border-t border-slate-100 mt-1">Governance</div>
                 <a href="/admin/rules" class="flex items-center gap-2 px-4 py-2 hover:bg-slate-50 font-semibold text-indigo-900">
                   <span class="w-2 h-2 rounded-full bg-indigo-600"></span>
-                  Food Rule Base & Analysis
+                  Food Rule Base &amp; Analysis
                 </a>
                 <a href="/admin/scoring" class="flex items-center gap-2 px-4 py-2 hover:bg-slate-50 font-semibold text-emerald-900">
                   <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
                   Quality Score Formula
                 </a>
-              {{/if}}
-
-              {{#if (eq user.role "inspector")}}
-                <a href="/community/expert-queue" class="flex items-center gap-2 px-4 py-2 hover:bg-slate-50 font-medium text-emerald-900">
-                  <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
-                  Expert Question Queue
-                </a>
-              {{/if}}
-
-              {{#if (eq user.role "admin")}}
                 <a href="/community/content-flags" class="flex items-center gap-2 px-4 py-2 hover:bg-slate-50 font-semibold text-rose-900">
                   <span class="w-2 h-2 rounded-full bg-rose-600"></span>
                   Community Content Flags
@@ -278,6 +236,7 @@
               {{/if}}
 
               {{#if (or (eq user.role "inspector") (eq user.role "admin"))}}
+                <div class="px-4 pt-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 border-t border-slate-100 mt-1">Audit Queues</div>
                 <a href="/safety/documents?status=pending" class="flex items-center gap-2 px-4 py-2 hover:bg-slate-50 font-medium text-amber-900">
                   <span class="w-2 h-2 rounded-full bg-amber-600"></span>
                   Pending Inspector Queue
@@ -286,7 +245,21 @@
                   <span class="w-2 h-2 rounded-full bg-rose-600"></span>
                   Complaint Queue
                 </a>
+                <a href="/community/expert-queue" class="flex items-center gap-2 px-4 py-2 hover:bg-slate-50 font-medium text-emerald-900">
+                  <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
+                  Expert Question Queue
+                </a>
               {{/if}}
+
+              <div class="px-4 pt-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 border-t border-slate-100 mt-1">Platform</div>
+              <a href="/safety/licence/verify" class="flex items-center gap-2 px-4 py-2 hover:bg-slate-50 font-medium">
+                <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+                Verify Licence
+              </a>
+              <a href="/about" class="flex items-center gap-2 px-4 py-2 hover:bg-slate-50 font-medium">
+                <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+                About &amp; Standards
+              </a>
             </div>
 
             <!-- Sign Out -->

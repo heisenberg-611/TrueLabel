@@ -12,6 +12,7 @@ import Redis from 'ioredis';
 import {
   DOMAIN_EVENTS,
   DocumentChangedEvent,
+  PreferenceChangedEvent,
   ProductChangedEvent,
   ProductDeletedEvent,
   ReportChangedEvent,
@@ -171,6 +172,7 @@ export class AppCacheService implements OnModuleDestroy {
       this.del('home:summary'),
       this.del('scoring:tiers'),
       this.delByPrefix('catalog:list:'),
+      this.delByPrefix('consumer:safety:'),
     ]);
   }
 
@@ -184,6 +186,7 @@ export class AppCacheService implements OnModuleDestroy {
       this.del('home:summary'),
       this.del('scoring:tiers'),
       this.delByPrefix('catalog:list:'),
+      this.delByPrefix('consumer:safety:'),
     ]);
   }
 
@@ -195,6 +198,7 @@ export class AppCacheService implements OnModuleDestroy {
       this.del('scoring:tiers'),
       this.delByPrefix('product:dossier:'),
       this.delByPrefix('catalog:list:'),
+      this.delByPrefix('consumer:safety:'),
     ]);
   }
 
@@ -232,5 +236,10 @@ export class AppCacheService implements OnModuleDestroy {
       this.del('reports:quick-stats'),
       this.del(`product:dossier:${payload.productId}`),
     ]);
+  }
+
+  @OnEvent(DOMAIN_EVENTS.PREFERENCE_CHANGED)
+  async handlePreferenceChanged(payload: PreferenceChangedEvent): Promise<void> {
+    await this.del(`consumer:safety:${payload.userId}`);
   }
 }

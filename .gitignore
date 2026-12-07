@@ -44,7 +44,6 @@ Thumbs.db
 *.swo
 
 # Local proposal & diagram drafts
-TrueLabel_Project_Proposal.md
 CLASS_DIAGRAM.md
 CLASS_DIAGRAM_SPECIFICATION.pdf
 CLASS_DIAGRAM_SPECIFICATION.tex
@@ -52,5 +51,7 @@ README_MEMBER_D.md
 
 # Agent skills
 skills/
-a90.com
-fontsight.xyz
+Scrap/
+
+# Firecrawl raw cache
+.firecrawl/

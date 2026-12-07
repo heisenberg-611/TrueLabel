@@ -90,4 +90,14 @@ describe('DietPlanController (Unit Tests - N4)', () => {
     expect(service.toggleItemCompletion).toHaveBeenCalledWith(12, 1, 5);
     expect(res.redirect).toHaveBeenCalledWith(expect.stringMatching(/^\/diet\/plans\/12\?day=1&success=/));
   });
+
+  it('getPlanDetail includes pre-computed dietVisual ViewModel', async () => {
+    const req: any = { session: { user: { id: 5, role: 'consumer' } } };
+
+    const vm = await controller.getPlanDetail(12, req, '1');
+
+    expect(service.getPlanDetail).toHaveBeenCalledWith(12, 5);
+    expect(vm.dietVisual).toBeDefined();
+    expect(vm.dietVisual.ringDashArray).toContain(' ');
+  });
 });

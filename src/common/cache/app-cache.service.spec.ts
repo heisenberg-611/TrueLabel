@@ -68,10 +68,11 @@ describe('AppCacheService (Unit Tests)', () => {
     expect(await service.get('product:dossier:99')).toEqual({ id: 99 });
   });
 
-  it('handleRulesChanged should purge active rules and all cached product dossiers', async () => {
+  it('handleRulesChanged should purge active rules, dossiers, and all consumer safety summaries', async () => {
     // Arrange
     await service.set('rules:active', [{ id: 1 }], 60_000);
     await service.set('product:dossier:12', { id: 12 }, 60_000);
+    await service.set('consumer:safety:10', { safeCount: 3 }, 60_000);
 
     // Act
     await service.handleRulesChanged();
@@ -79,6 +80,17 @@ describe('AppCacheService (Unit Tests)', () => {
     // Assert
     expect(await service.get('rules:active')).toBeUndefined();
     expect(await service.get('product:dossier:12')).toBeUndefined();
+    expect(await service.get('consumer:safety:10')).toBeUndefined();
     expect(DOMAIN_EVENTS.RULES_CHANGED).toBe('truelabel.rules.changed');
+  });
+
+  it('handlePreferenceChanged should purge only the updated consumer safety cache entry', async () => {
+    await service.set('consumer:safety:1', { safeCount: 4, flaggedCount: 1 }, 60_000);
+    await service.set('consumer:safety:2', { safeCount: 8, flaggedCount: 0 }, 60_000);
+
+    await service.handlePreferenceChanged({ userId: 1 });
+
+    expect(await service.get('consumer:safety:1')).toBeUndefined();
+    expect(await service.get('consumer:safety:2')).toEqual({ safeCount: 8, flaggedCount: 0 });
   });
 });
