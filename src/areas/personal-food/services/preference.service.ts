@@ -2,6 +2,9 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { AppCacheService } from '../../../common/cache/app-cache.service';
+import { DOMAIN_EVENTS } from '../../../common/events/domain-events';
 import { PreferenceProfile } from '../models/preference-profile.entity';
 import { UpdatePreferenceProfileDto } from '../models/dto/update-preference-profile.dto';
 import { FoodProduct } from '../../food-catalog/models/food-product.entity';
@@ -45,6 +48,17 @@ export {
   CompatibilityReport,
 } from './compatibility-checker.service';
 
+export interface ConsumerSafetySummary {
+  safeCount: number;
+  flaggedCount: number;
+  screenedCount: number;
+  safeProductIds: number[];
+  flaggedProductIds: number[];
+  computedAt: string;
+}
+
+const CONSUMER_SAFETY_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+
 @Injectable()
 export class PreferenceService {
   private _fallbackCompatibilityChecker?: CompatibilityCheckerService;
@@ -58,6 +72,8 @@ export class PreferenceService {
     @Optional() @InjectRepository(FoodProduct) private readonly productRepo?: Repository<FoodProduct>,
     @Optional() @InjectRepository(Ingredient) private readonly ingredientRepo?: Repository<Ingredient>,
     @Optional() @InjectRepository(NutritionFact) private readonly nutritionRepo?: Repository<NutritionFact>,
+    @Optional() private readonly cache?: AppCacheService,
+    @Optional() private readonly eventEmitter?: EventEmitter2,
   ) {}
 
   /**
@@ -163,7 +179,14 @@ export class PreferenceService {
       profile.weeklyDigestEnabled = Boolean(dto.weeklyDigestEnabled);
     }
 
-    return this.profileRepo.save(profile);
+    const saved = await this.profileRepo.save(profile);
+    if (this.cache) {
+      await this.cache.del(`consumer:safety:${userId}`);
+    }
+    if (this.eventEmitter) {
+      this.eventEmitter.emit(DOMAIN_EVENTS.PREFERENCE_CHANGED, { userId });
+    }
+    return saved;
   }
 
   /**
@@ -175,6 +198,56 @@ export class PreferenceService {
     product: FoodProduct,
   ): ConflictEvaluationResult {
     return this.conflictEvaluator.evaluateProductConflict(profile, product);
+  }
+
+  /**
+   * Compute or read cached (24h TTL, event-invalidated) consumer Safe vs Flagged summary.
+   * Zero recomputation across visits until profile, catalog products, or food rules change.
+   */
+  async getConsumerSafetySummary(
+    userId: number,
+    loadActiveProductsFn: () => Promise<FoodProduct[]>,
+    preloadedProfile?: PreferenceProfile | null,
+  ): Promise<ConsumerSafetySummary> {
+    const compute = async (): Promise<ConsumerSafetySummary> => {
+      const profile =
+        preloadedProfile !== undefined
+          ? preloadedProfile
+          : await this.findByUserId(userId);
+      const products = await loadActiveProductsFn();
+      const safeProductIds: number[] = [];
+      const flaggedProductIds: number[] = [];
+
+      for (const product of products || []) {
+        const conflict = this.evaluateProductConflict(profile, product);
+        const isFlagged = Boolean(
+          conflict &&
+            (conflict.hasAllergenConflict ||
+              conflict.hasDietaryConflict ||
+              !conflict.isSafeForUser),
+        );
+        if (isFlagged) {
+          flaggedProductIds.push(product.id);
+        } else {
+          safeProductIds.push(product.id);
+        }
+      }
+
+      return {
+        safeCount: safeProductIds.length,
+        flaggedCount: flaggedProductIds.length,
+        screenedCount: (products || []).length,
+        safeProductIds,
+        flaggedProductIds,
+        computedAt: new Date().toISOString(),
+      };
+    };
+
+    const cacheKey = `consumer:safety:${userId}`;
+    if (this.cache) {
+      return this.cache.getOrSet(cacheKey, CONSUMER_SAFETY_CACHE_TTL_MS, compute);
+    }
+    return compute();
   }
 
   /**

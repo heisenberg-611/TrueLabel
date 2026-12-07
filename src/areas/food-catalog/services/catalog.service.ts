@@ -98,18 +98,36 @@ export class CatalogService {
    * Search and filter food catalog (Feature F01)
    * Eliminates double OneToMany Cartesian joins and caches paginated catalog queries.
    */
-  async searchAndFilter(dto: SearchFoodProductDto): Promise<{
+  async searchAndFilter(
+    dto: SearchFoodProductDto,
+    options?: { productIds?: number[] },
+  ): Promise<{
     items: FoodProduct[];
     total: number;
     page: number;
     totalPages: number;
   }> {
+    const normalizedIds = options?.productIds
+      ? [...options.productIds].sort((a, b) => a - b)
+      : undefined;
+
+    if (normalizedIds && normalizedIds.length === 0) {
+      return {
+        items: [],
+        total: 0,
+        page: 1,
+        totalPages: 1,
+      };
+    }
+
     const cacheKey = `catalog:list:${JSON.stringify({
       q: dto.q || '',
       category: dto.category || '',
       tag: dto.tag || '',
       status: dto.status || 'active',
+      sort: dto.sort || 'newest',
       minScore: dto.minScore || '',
+      productIds: normalizedIds || null,
       page: dto.page || 1,
       limit: dto.limit || 12,
     })}`;
@@ -160,7 +178,32 @@ export class CatalogService {
         });
       }
 
-      queryBuilder.orderBy('product.createdAt', 'DESC').skip(skip).take(limit);
+      if (normalizedIds && normalizedIds.length > 0) {
+        queryBuilder.andWhere('product.id IN (:...productIds)', {
+          productIds: normalizedIds,
+        });
+      }
+
+      if (dto.sort === 'score_desc') {
+        queryBuilder.orderBy('product.qualityScore', 'DESC');
+        if (typeof queryBuilder.addOrderBy === 'function') {
+          queryBuilder.addOrderBy('product.createdAt', 'DESC');
+        }
+      } else if (dto.sort === 'score_asc') {
+        queryBuilder.orderBy('product.qualityScore', 'ASC');
+        if (typeof queryBuilder.addOrderBy === 'function') {
+          queryBuilder.addOrderBy('product.createdAt', 'DESC');
+        }
+      } else if (dto.sort === 'name_asc') {
+        queryBuilder.orderBy('product.name', 'ASC');
+        if (typeof queryBuilder.addOrderBy === 'function') {
+          queryBuilder.addOrderBy('product.createdAt', 'DESC');
+        }
+      } else {
+        queryBuilder.orderBy('product.createdAt', 'DESC');
+      }
+
+      queryBuilder.skip(skip).take(limit);
 
       const [items, total] = await queryBuilder.getManyAndCount();
 
@@ -222,6 +265,27 @@ export class CatalogService {
       return this.cache.getOrSet(cacheKey, 60_000, executeSearch);
     }
     return executeSearch();
+  }
+
+  /**
+   * Load all active catalog items in capped 50-item pages (for consumer safety cache warming).
+   */
+  async loadAllActiveCatalogProducts(): Promise<FoodProduct[]> {
+    const firstPage = await this.searchAndFilter({ limit: 50, page: 1 });
+    const allItems = [...firstPage.items];
+    if (firstPage.totalPages > 1) {
+      const remaining = await Promise.all(
+        Array.from({ length: firstPage.totalPages - 1 }, (_, idx) =>
+          this.searchAndFilter({ limit: 50, page: idx + 2 }),
+        ),
+      );
+      for (const extra of remaining) {
+        if (extra?.items?.length) {
+          allItems.push(...extra.items);
+        }
+      }
+    }
+    return allItems;
   }
 
   /**

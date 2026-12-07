@@ -1745,3 +1745,132 @@
   - `./node_modules/.bin/tsc --noEmit` & `npm run build` (`build:css` + `nest build`): Exit code 0.
   - `npx jest src/areas/food-safety/`: **5/5 suites passed, 70/70 tests passed** (41 new F07 unit tests across `batch-evaluator.engine.spec.ts`, `batch.service.spec.ts`, and `batch.controller.spec.ts`).
   - `npm test`: **57/57 test suites passed, 504/504 unit tests passed (100% green)**.
+
+
+---
+
+### Entry 083 | 2026-12-07 20:45:41 +06:00 | FoodFacts-Inspired Visual Language, Interactive Patterns & Navbar Streamlining
+
+**What**: Integrated FoodFacts-inspired visual tokens, bespoke vector assets, plain-English writing tone, asymmetric editorial layout patterns, and a streamlined navbar across TrueLabel while maintaining MVC boundaries, TypeORM query efficiency, and full light/dark theme parity:
+1. **Design Tokens, Stylesheet & Bespoke Graphics (`tailwind.config.js`, `public/css/style.css`, `public/images/`)**:
+   - Extended `tailwind.config.js` with `ff` color palette (`canvas`, `cream`, `paper`, `forest`, `forestDark`, `forestCard`, `lime`, `yellow`, `orange`, `amberNum`, `mute`, `line`, `creamLine`).
+   - Added dark-mode-aware utility surfaces and components in `public/css/style.css` (`.tl-cream-band`, `.tl-forest-panel`, `.tl-forest-footer`, `.tl-verdict-pill` `.v1`–`.v5`, `.tl-score-scale`, `.tl-bento-grid`, `.tl-numbered-list`, `.tl-tools-grid`, `.tl-risk-track`, `.tl-severity-card`).
+   - Created copyright-safe SVGs: `public/images/mesh-forest.svg` and 6 category icons under `public/images/icons/` (`dairy.svg`, `grains.svg`, `beverages.svg`, `snacks.svg`, `allergens.svg`, `additives.svg`).
+2. **Streamlined Navbar & Forest Footer (`navbar.hbs`, `footer.hbs`, `hbs-helpers.ts`, `main.ts`, `test/e2e-helper.ts`)**:
+   - Added `shortDisplayName()` Handlebars helper (`src/shared/utils/hbs-helpers.ts`) skipping common honorifics and keeping navbar trigger labels concise while preserving the full `user.name` inside `#user-menu-dropdown`.
+   - Trimmed desktop top-level `<nav>` links to essential destinations (`Home`, `Food Catalog`, `Compare`, `Community`, + 1 role-primary link) and organized secondary/role routes into a scrollable `#user-menu-dropdown` (`max-h-[75vh] overflow-y-auto`).
+   - Upgraded `footer.hbs` to `.tl-forest-footer` with `#C9F24D` lime bottom bar, high-contrast Food Safety & Health Notice, and dark/light brand logo switching.
+3. **Pure Presentation ViewModels & Reusable Partials (`score-presentation.helper.ts`, `_score_meter.hbs`, `_empty_state.hbs`, `_food_card.hbs`)**:
+   - Created `buildScoreMeterViewModel`, `buildDietRingViewModel`, and `mapCategoryIcon` in `src/areas/food-catalog/services/score-presentation.helper.ts` with controller integration in `home.controller.ts`, `food-catalog.controller.ts`, and `diet-plan.controller.ts`.
+   - Added reusable `_score_meter.hbs` (5-segment verdict indicator) and `_empty_state.hbs` (friendly search/catalog recovery state) partials, plus verdict pill display in `_food_card.hbs`.
+4. **Page-Level Editorial & UX Upgrades (`home/views/index.hbs`, `food-catalog/views/`, `personal-food/views/compatibility.hbs`, `diet/views/`)**:
+   - Upgraded Home with a pill omnibar, dark trust metrics ribbon, `.tl-cream-band` Harm Spectrum & 5-pillar formula, 1+4 bento spotlight (`leadProduct` + `secondaryProducts`), `.tl-numbered-list` top-audited ranking, grocery aisle category strip (`exploreCategories`), and `.tl-forest-panel` 6-tile interactive toolkit.
+   - Embedded `_score_meter` on `food-catalog/views/detail.hbs`, `_empty_state` on `food-catalog/views/index.hbs`, `.tl-severity-card` left-accent flags on `compatibility.hbs`, and SVG weekly adherence ring + AMDR macro split bar (`dietVisual`) on `diet/views/detail.hbs`.
+- **Verification**:
+  - `./node_modules/.bin/tsc --noEmit` & `npm run build` (`build:css` + `nest build`): Exit code 0.
+  - `npm test -- --passWithNoTests`: **59/59 test suites passed, 517/517 unit tests passed**.
+  - `DB_TYPE=sqljs NODE_ENV=test npm run test:e2e -- --runInBand`: **7/7 E2E suites passed, 31/31 E2E tests passed**.
+
+
+---
+
+### Entry 084 | 2026-12-07 20:55:43 +06:00 | Real Score-Based Leaderboard Ranking & Catalog Sorting
+
+**What**: Fixed the homepage Top-Scored list (`63, 77, 83, 60` previously ordered by `createdAt DESC`) and enabled live sorting across `/catalog`:
+1. **DTO & Service Query Sorting (`search-food-product.dto.ts`, `catalog.service.ts`)**:
+   - Added allowlisted `sort` query option (`newest`, `score_desc`, `score_asc`, `name_asc`) with `toOptionalSort()` empty-string normalization so empty form values never trigger 400 validation errors.
+   - Updated `CatalogService.searchAndFilter()` cache key and SQL `ORDER BY` clauses so `score_desc` orders deterministically by `product.qualityScore DESC, product.createdAt DESC`.
+2. **Home Leaderboard & Catalog UI (`home.controller.ts`, `food-catalog.controller.ts`, `home/views/index.hbs`, `food-catalog/views/index.hbs`)**:
+   - Updated `HomeController.getHomePage()` to run `searchAndFilter({ sort: 'score_desc', limit: 6 })` in parallel for `topAuditedProducts`, ensuring #1–#6 rank strictly by highest `qualityScore` across all categories, and renamed the homepage section to **"Highest-scored audited products"** with transparent explanation copy (no unverified `"this week"` window claim).
+   - Added the `<select name="sort">` dropdown on `/catalog`, exposed `currentSort` for `_pagination.hbs` page links, and annotated `/catalog` cards with `scoreMeter` verdict pills.
+- **Verification**:
+  - `./node_modules/.bin/tsc --noEmit` & `npm run build` passed.
+  - `npm test -- --passWithNoTests`: **59/59 test suites passed, 520/520 unit tests passed**.
+  - `DB_TYPE=sqljs NODE_ENV=test npm run test:e2e -- --runInBand`: **7/7 E2E suites passed, 31/31 E2E tests passed** (including `GET /catalog?sort=score_desc` and empty `?sort=`).
+
+
+---
+
+### Entry 085 | 2026-12-07 21:00:17 +06:00 | Consumer Guard Safe Foods & Flagged Count Fix
+
+**What**: Fixed the consumer Health Guard card showing `0 SAFE FOODS | 0 FLAGGED` on Home:
+1. **Full Active Catalog Screening & Partitioned Conflict Counting (`home.controller.ts`)**:
+   - `HomeController.getHomePage()` previously screened only the 5 featured items and excluded `hasDietaryConflict` from `userAllergenConflictsCount`, leaving dietary conflicts uncounted by both `Safe Foods` (`isSafeForUser = false`) and `Flagged` (`hasAllergenConflict = false`).
+   - Added consumer-only full active catalog screening (`limit: 50`, paging if `totalPages > 1`) in parallel inside `Promise.all` and partitioned results into `userSafeProductsCount` (`isSafeForUser`) and `userAllergenConflictsCount` (`hasAllergenConflict || hasDietaryConflict || !isSafeForUser`).
+2. **Template Field & Alert Fixes (`home/views/index.hbs`, `_food_card.hbs`)**:
+   - Fixed `home/views/index.hbs` reading nonexistent `userProfile.dietaryTags` instead of `userProfile.dietaryPreferences` so active dietary rules (e.g. `Vegan`) display clearly alongside monitored allergens, and linked the `Safe Foods` / `Flagged` counters to `/catalog` and `/personal/compatibility`.
+   - Fixed `_food_card.hbs` checking `this.conflict.hasDietaryConflict` only instead of `(or this.userConflict.hasDietaryConflict this.conflict.hasDietaryConflict)`.
+- **Verification**:
+  - `./node_modules/.bin/tsc --noEmit` & `npm run build` passed.
+  - `npm test -- --passWithNoTests`: **59/59 test suites passed, 521/521 unit tests passed**.
+  - `DB_TYPE=sqljs NODE_ENV=test npm run test:e2e -- --runInBand`: **7/7 E2E suites passed, 31/31 E2E tests passed**.
+
+
+---
+
+### Entry 086 | 2026-12-07 21:10:42 +06:00 | Interactive Safe Foods & Flagged Catalog Filtering
+
+**What**: Connected the **Safe Foods** and **Flagged** counters on the Consumer Health Guard banner directly to live filtered `/catalog` views:
+1. **DTO & Controller Safety Filtering (`search-food-product.dto.ts`, `food-catalog.controller.ts`)**:
+   - Added allowlisted `safety?: 'safe' | 'flagged'` query filtering with `toOptionalSafety()` empty-string normalization.
+   - Updated `FoodCatalogController.getCatalog()` so `safety=safe` returns only catalog items passing `evaluateProductConflict(userProfile, prod).isSafeForUser`, and `safety=flagged` returns only items flagged with an allergen or dietary conflict—preserving exact result counts, sorting, and page navigation.
+2. **Views & Pagination (`home/views/index.hbs`, `food-catalog/views/index.hbs`, `_pagination.hbs`)**:
+   - Linked Home's **Safe Foods** box to `/catalog?safety=safe` and **Flagged** box to `/catalog?safety=flagged`.
+   - Added a **Safety Status** filter selector and active filter badge on `/catalog` and preserved `selectedSafety` across `_pagination.hbs` page links.
+- **Verification**:
+  - `./node_modules/.bin/tsc --noEmit` & `npm run build` passed.
+  - `npm test -- --passWithNoTests`: **59/59 test suites passed, 522/522 unit tests passed**.
+  - `DB_TYPE=sqljs NODE_ENV=test npm run test:e2e -- --runInBand`: **7/7 E2E suites passed, 32/32 E2E tests passed**.
+
+
+---
+
+### Entry 087 | 2026-12-07 21:18:39 +06:00 | Event-Driven Per-Consumer Safety Cache (24h TTL + Instant Invalidation)
+
+**What**: Replaced per-request catalog safety scanning with a 24-hour cached, event-invalidated `ConsumerSafetySummary` layer so repeat requests do zero recomputation while keeping allergen/recall safety strictly real-time:
+1. **Domain Event & Cache Invalidation (`domain-events.ts`, `app-cache.service.ts`)**:
+   - Added `DOMAIN_EVENTS.PREFERENCE_CHANGED` (`truelabel.preference.changed`) and `handlePreferenceChanged()` in `AppCacheService` to purge `consumer:safety:${userId}` immediately on profile updates.
+   - Updated `handleProductChanged()`, `handleProductDeleted()`, and `handleRulesChanged()` to purge `consumer:safety:*` via `delByPrefix('consumer:safety:')`.
+2. **Cached Screening & SQL-Paginated Filtering (`preference.service.ts`, `catalog.service.ts`, `home.controller.ts`, `food-catalog.controller.ts`)**:
+   - Added `PreferenceService.getConsumerSafetySummary()` storing `{ safeCount, flaggedCount, screenedCount, safeProductIds, flaggedProductIds, computedAt }` under `consumer:safety:${userId}` with a 24-hour TTL and single-flight coalescing (`AppCacheService.getOrSet`), plus immediate invalidation inside `PreferenceService.updateProfile()`.
+   - Extended `CatalogService.searchAndFilter(dto, { productIds })` with SQL `product.id IN (:...productIds)` filtering + empty-list short-circuiting and extracted shared `loadAllActiveCatalogProducts()`.
+   - Updated `HomeController.getHomePage()` and `FoodCatalogController.getCatalog()` to read `getConsumerSafetySummary()`, eliminating repeated catalog-wide conflict loops across Home (`/`) and `/catalog?safety=safe|flagged` while preserving exact DB pagination.
+- **Verification**:
+  - `./node_modules/.bin/tsc --noEmit` & `npm run build` passed.
+  - `npm test -- --passWithNoTests`: **59/59 test suites passed, 525/525 unit tests passed**.
+  - `DB_TYPE=sqljs NODE_ENV=test npm run test:e2e -- --runInBand`: **7/7 E2E suites passed, 32/32 E2E tests passed**.
+
+
+---
+
+### Entry 088 | 2026-12-07 21:23:57 +06:00 | Trust Ribbon Contrast Fix, Creamy Day Canvas & Synced Forest Night Mode
+
+**What**: Fixed the unstyled white trust ribbon, shifted Day Mode to an overall warm creamy paper texture, and synced Night Mode (`html.dark`) with the deep-forest + lime editorial palette:
+1. **Trust Ribbon & Token Casing Fix (`home/views/index.hbs`, `public/css/style.css`)**:
+   - Fixed `bg-ff-forest-dark` / `text-ff-forest-dark` typos (not generated because `tailwind.config.js` defines camelCase `forestDark`) to `bg-ff-forestDark` and `text-ff-forestDark`, and added `.tl-trust-ribbon` in `public/css/style.css` (`#102d14` -> `#0e3b2e` gradient in day mode, `#071f16` -> `#0b2d22` in dark mode) so the lime/white/orange stats stay high-contrast in every theme.
+2. **Creamy Day Mode Paper Texture (`main.hbs`, `navbar.hbs`, `public/css/style.css`)**:
+   - Shifted Day Mode base canvas (`main.hbs` `<body>` and `:root --surface-alt`) to warm cream `#f6f0e2` with subtle multi-stop radial warmth and a faint fractal-noise paper grain stipple on `html:not(.dark) body`.
+   - Warmed navbar (`navbar.hbs` `<header>`) to frosted cream `bg-[#FBF7EC]/95 border-[#E0DCCB]` in Day Mode.
+3. **Synced Deep-Forest Night Mode (`public/css/style.css`, `navbar.hbs`)**:
+   - Synced `html.dark body`, `header`, `.tl-cream-band`, `.tl-forest-panel`, `.tl-trust-ribbon`, `.bg-ff-cream/*`, `.border-ff-creamLine`, translucent `.bg-white/90..80`, and `.tl-numbered-item` with nocturnal deep-forest undertones (`#071f16` / `#102019` / `#223b2e`) and kept `html.dark input.bg-transparent` transparent inside the pill search bar while preserving all `dark-mode.spec.ts` assertions.
+- **Verification**:
+  - Verified compiled tokens (`F6F0E2`, `ff-forestDark`, `tl-trust-ribbon`) inside `public/css/tailwind.min.css` and `public/css/style.css`.
+  - `./node_modules/.bin/tsc --noEmit` & `npm run build` passed.
+  - `npm test -- --passWithNoTests`: **59/59 test suites passed, 525/525 unit tests passed** (including `dark-mode.spec.ts`).
+  - `DB_TYPE=sqljs NODE_ENV=test npm run test:e2e -- --runInBand`: **7/7 E2E suites passed, 32/32 E2E tests passed**.
+
+
+---
+
+### Entry 089 | 2026-12-07 21:31:36 +06:00 | Catalog Search Bar Alignment & Editorial Food Card Redesign
+
+**What**: Refined the `/catalog` search layout and redesigned `_food_card.hbs` following `.agents/skills/frontend-design/SKILL.md`:
+1. **Catalog Search & Filter Bar (`src/areas/food-catalog/views/index.hbs`)**:
+   - Split the search input + **Search Foods** submit button into a dedicated full-width flex row (`flex-col sm:flex-row`) above an aligned 4/5-column responsive `<select>` grid so the input never truncates and the button never wraps onto an orphan line.
+2. **Food Card Header & Safety Hierarchy (`src/shared/views/partials/_food_card.hbs`)**:
+   - Replaced the collided multi-line header badges (`Safe` + wrapping `Verified clean` + wrapping `82 / 100`) with a clean two-element top header row: sentence-case category left + a single-line non-wrapping **Verdict & Score Capsule** (`whitespace-nowrap shrink-0`) right.
+   - Separated **Personal Fit** (`Banned · Regulatory quarantine`, `Allergen alert · Matches your sensitivity`, `Dietary alert · Conflicts with preferences`, `Safe · Clear for your profile`) into a dedicated left-accent horizontal status strip beneath product title & serving size, synced with creamy day surfaces (`#E0DCCB` / `bg-ff-paper`) and nocturnal forest surfaces (`dark:bg-[#0f1d17]`).
+- **Verification**:
+  - `npm run build` (`build:css` + `nest build`) passed.
+  - `npm test -- --passWithNoTests`: **59/59 test suites passed, 525/525 unit tests passed**.
+  - `DB_TYPE=sqljs NODE_ENV=test npm run test:e2e -- --runInBand`: **7/7 E2E suites passed, 32/32 E2E tests passed**.

@@ -127,6 +127,22 @@ describe('FoodCatalogController (Unit Tests)', () => {
       expect(typeof result.minScore).toBe('number');
     });
 
+    it('should forward currentSort and scoreMeter view models when sort is requested', async () => {
+      (catalogService.searchAndFilter as jest.Mock).mockResolvedValue({
+        items: [mockProduct],
+        total: 1,
+        page: 1,
+        totalPages: 1,
+      });
+
+      const mockReq = { session: { user: null } } as any;
+      const result = await controller.getCatalog({ sort: 'score_desc' }, mockReq);
+
+      expect(catalogService.searchAndFilter).toHaveBeenCalledWith({ sort: 'score_desc' });
+      expect(result.currentSort).toBe('score_desc');
+      expect(result.products[0].scoreMeter).toBeDefined();
+    });
+
     it('should not evaluate dietary profile for manufacturers in catalog discovery', async () => {
       (catalogService.searchAndFilter as jest.Mock).mockResolvedValue({
         items: [mockProduct],
@@ -159,6 +175,39 @@ describe('FoodCatalogController (Unit Tests)', () => {
       expect(preferenceService.evaluateProductConflict).toHaveBeenCalled();
       expect(result.userProfile).toBeDefined();
       expect(result.products[0].userConflict).toBeDefined();
+    });
+
+    it('should filter products cleanly when safety=safe or safety=flagged is requested by a consumer', async () => {
+      const safeProd = { ...mockProduct, id: 1, name: 'Oat Milk' };
+      const flaggedProd = { ...mockProduct, id: 2, name: 'Peanut Butter' };
+      (catalogService.searchAndFilter as jest.Mock).mockResolvedValue({
+        items: [safeProd, flaggedProd],
+        total: 2,
+        page: 1,
+        totalPages: 1,
+      });
+      (preferenceService.findByUserId as jest.Mock).mockResolvedValue({
+        id: 1,
+        allergies: ['Peanut'],
+        dietaryPreferences: [],
+      });
+      (preferenceService.evaluateProductConflict as jest.Mock).mockImplementation((_p, prod) =>
+        prod.id === 1
+          ? { isSafeForUser: true, hasAllergenConflict: false, hasDietaryConflict: false, profileConfigured: true }
+          : { isSafeForUser: false, hasAllergenConflict: true, hasDietaryConflict: false, profileConfigured: true },
+      );
+
+      const mockReq = { session: { user: { id: 5, role: 'consumer' } } } as any;
+
+      const safeRes = await controller.getCatalog({ safety: 'safe' }, mockReq);
+      expect(safeRes.total).toBe(1);
+      expect(safeRes.products.map((p: any) => p.name)).toEqual(['Oat Milk']);
+      expect(safeRes.selectedSafety).toBe('safe');
+
+      const flaggedRes = await controller.getCatalog({ safety: 'flagged' }, mockReq);
+      expect(flaggedRes.total).toBe(1);
+      expect(flaggedRes.products.map((p: any) => p.name)).toEqual(['Peanut Butter']);
+      expect(flaggedRes.selectedSafety).toBe('flagged');
     });
   });
 
@@ -203,6 +252,8 @@ describe('FoodCatalogController (Unit Tests)', () => {
       const result = await controller.getProductDetail(1, mockReq);
 
       expect(result.product.name).toBe('Pure Oat Milk');
+      expect(result.scoreMeter).toBeDefined();
+      expect(result.scoreMeter.tierIndex).toBe(5);
       expect(result.allergens).toHaveLength(1);
       expect(result.additives).toHaveLength(1);
       expect(result.ingredientAnalysis).toBeDefined();

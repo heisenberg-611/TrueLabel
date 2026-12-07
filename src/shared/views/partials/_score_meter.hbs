@@ -1,0 +1,35 @@
+{{!-- Reusable 5-Segment Quality & Safety Meter (Expects pre-computed scoreMeter ViewModel) --}}
+{{#if scoreMeter}}
+  <div class="space-y-2.5">
+    <div class="flex items-center justify-between gap-2">
+      <span class="tl-verdict-pill {{scoreMeter.tierClass}}">
+        {{scoreMeter.label}}
+      </span>
+      <span class="text-[11px] font-mono font-bold text-slate-600 dark:text-slate-300">
+        {{scoreMeter.score}} / 100
+      </span>
+    </div>
+    <div class="tl-score-scale" role="img" aria-label="Quality meter: {{scoreMeter.label}} ({{scoreMeter.score}} out of 100)">
+      <div class="tl-score-seg {{#if (eq scoreMeter.tierIndex 1)}}is-active{{/if}}" style="--seg-col: #b3261e;">
+        <span class="tl-score-bar"></span>
+        <span class="tl-score-label">Banned</span>
+      </div>
+      <div class="tl-score-seg {{#if (eq scoreMeter.tierIndex 2)}}is-active{{/if}}" style="--seg-col: #e5533f;">
+        <span class="tl-score-bar"></span>
+        <span class="tl-score-label">Low</span>
+      </div>
+      <div class="tl-score-seg {{#if (eq scoreMeter.tierIndex 3)}}is-active{{/if}}" style="--seg-col: #f39a2b;">
+        <span class="tl-score-bar"></span>
+        <span class="tl-score-label">Caution</span>
+      </div>
+      <div class="tl-score-seg {{#if (eq scoreMeter.tierIndex 4)}}is-active{{/if}}" style="--seg-col: #e9cf3a;">
+        <span class="tl-score-bar"></span>
+        <span class="tl-score-label">Moderate</span>
+      </div>
+      <div class="tl-score-seg {{#if (eq scoreMeter.tierIndex 5)}}is-active{{/if}}" style="--seg-col: #047857;">
+        <span class="tl-score-bar"></span>
+        <span class="tl-score-label">Verified</span>
+      </div>
+    </div>
+  </div>
+{{/if}}

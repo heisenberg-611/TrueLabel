@@ -19,6 +19,7 @@ import { AuthenticatedGuard } from '../../../common/guards/authenticated.guard';
 import { RolesGuard } from '../../../common/guards/roles.guard';
 import { Roles } from '../../../common/decorators/roles.decorator';
 import { DietPlanService } from '../services/diet-plan.service';
+import { buildDietRingViewModel } from '../../food-catalog/services/score-presentation.helper';
 import {
   GenerateDietPlanDto,
   QueryDietPlansDto,
@@ -145,11 +146,19 @@ export class DietPlanController {
       ? dayBuckets
       : dayBuckets.filter((b) => b.dayNum === activeDay);
 
+    const dietVisual = buildDietRingViewModel(
+      plan.adherencePercentage,
+      plan.targetProteinGrams,
+      plan.targetCarbsGrams,
+      plan.targetFatGrams,
+    );
+
     return {
       title: `Weekly Diet Plan #${plan.id} — TrueLabel`,
       activeNav: 'diet',
       user: req.session.user,
       plan,
+      dietVisual,
       goalLabel: GOAL_LABELS[plan.goal] || plan.goal,
       dayBuckets,
       visibleDays,

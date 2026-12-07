@@ -4,6 +4,10 @@ import { CatalogService } from '../../food-catalog/services/catalog.service';
 import { FoodScoreService } from '../../food-catalog/services/food-score.service';
 import { DocumentService } from '../../food-safety/services/document.service';
 import { PreferenceService } from '../../personal-food/services/preference.service';
+import {
+  buildScoreMeterViewModel,
+  mapCategoryIcon,
+} from '../../food-catalog/services/score-presentation.helper';
 
 @Controller()
 export class HomeController {
@@ -26,6 +30,7 @@ export class HomeController {
     // Execute all homepage data & user-specific lookups in a single concurrent wave
     const [
       catalogPage,
+      topScoredPage,
       docStats,
       sampleLicences,
       filterOptions,
@@ -33,7 +38,8 @@ export class HomeController {
       userProfile,
       userDocs,
     ] = await Promise.all([
-      this.catalogService.searchAndFilter({ limit: 4 }),
+      this.catalogService.searchAndFilter({ limit: 5 }),
+      this.catalogService.searchAndFilter({ sort: 'score_desc', limit: 6 }),
       this.documentService.getStatistics(),
       this.documentService.getSampleLicences(6),
       this.catalogService.getFilterOptions(),
@@ -51,7 +57,7 @@ export class HomeController {
     const { items: featuredProducts, total: totalProducts } = catalogPage;
     const manufacturerDocsCount = userDocs.length;
 
-    // Annotate featured items with user's allergen/dietary conflict status
+    // Annotate featured items with user's allergen/dietary conflict status & 5-tier score meter
     const annotatedFeatured = featuredProducts.map((prod) => {
       const conflict = userProfile
         ? this.preferenceService.evaluateProductConflict(userProfile, prod)
@@ -59,15 +65,42 @@ export class HomeController {
       return {
         ...prod,
         userConflict: conflict,
+        scoreMeter: buildScoreMeterViewModel(prod.qualityScore, prod.status),
       };
     });
 
-    const userAllergenConflictsCount = annotatedFeatured.filter(
-      (p) => p.userConflict?.hasAllergenConflict,
-    ).length;
-    const userSafeProductsCount = annotatedFeatured.filter(
-      (p) => p.userConflict?.isSafeForUser,
-    ).length;
+    // Cached per-consumer Safe vs Flagged counts (24h TTL, event-invalidated on profile/product/rule edits)
+    let userSafeProductsCount = 0;
+    let userAllergenConflictsCount = 0;
+    let userScreenedProductsCount = 0;
+
+    if (user?.role === 'consumer') {
+      const loadAllActive = async () =>
+        typeof (this.catalogService as any).loadAllActiveCatalogProducts === 'function'
+          ? (this.catalogService as any).loadAllActiveCatalogProducts()
+          : (await this.catalogService.searchAndFilter({ limit: 50 })).items;
+
+      if (typeof (this.preferenceService as any).getConsumerSafetySummary === 'function') {
+        const safetySummary = await (this.preferenceService as any).getConsumerSafetySummary(
+          user.id,
+          loadAllActive,
+          userProfile,
+        );
+        userSafeProductsCount = safetySummary.safeCount;
+        userAllergenConflictsCount = safetySummary.flaggedCount;
+        userScreenedProductsCount = safetySummary.screenedCount;
+      } else if (userProfile) {
+        const screenedProducts = await loadAllActive();
+        const conflicts = screenedProducts.map((prod: any) =>
+          this.preferenceService.evaluateProductConflict(userProfile, prod),
+        );
+        userSafeProductsCount = conflicts.filter((c: any) => Boolean(c?.isSafeForUser)).length;
+        userAllergenConflictsCount = conflicts.filter((c: any) =>
+          Boolean(c && (c.hasAllergenConflict || c.hasDietaryConflict || !c.isSafeForUser)),
+        ).length;
+        userScreenedProductsCount = conflicts.length;
+      }
+    }
 
     // Build authentic dynamic specimen dossier analysis for the hero highlight
     const dossierProduct = annotatedFeatured.length > 0 ? annotatedFeatured[0] : null;
@@ -77,13 +110,34 @@ export class HomeController {
         sampleLicences.length > 0 ? sampleLicences[0].licenceNumber : undefined,
       )
       : null;
+    const dossierScoreMeter = dossierProduct
+      ? dossierProduct.scoreMeter
+      : buildScoreMeterViewModel(92, 'active');
+
+    const leadProduct = annotatedFeatured.length > 0 ? annotatedFeatured[0] : null;
+    const secondaryProducts = annotatedFeatured.slice(1, 5);
+    const topAuditedProducts = (topScoredPage?.items || [])
+      .slice(0, 6)
+      .map((prod) => ({
+        ...prod,
+        scoreMeter: buildScoreMeterViewModel(prod.qualityScore, prod.status),
+      }));
+    const exploreCategories = (filterOptions.categories || []).slice(0, 6).map((cat) => ({
+      label: cat,
+      iconPath: mapCategoryIcon(cat),
+    }));
 
     return {
       title: 'TrueLabel — Food Quality, Safety & Diet Intelligence Platform',
       activeNav: 'home',
       featuredProducts: annotatedFeatured,
+      leadProduct,
+      secondaryProducts,
+      topAuditedProducts,
+      exploreCategories,
       dossierProduct,
       dossierSpecimen,
+      dossierScoreMeter,
       sampleLicences,
       scoringConfig,
       quickCategories: filterOptions.categories.slice(0, 3),
@@ -98,6 +152,7 @@ export class HomeController {
         manufacturerDocsCount,
         userAllergenConflictsCount,
         userSafeProductsCount,
+        userScreenedProductsCount,
       },
       user,
       userProfile,

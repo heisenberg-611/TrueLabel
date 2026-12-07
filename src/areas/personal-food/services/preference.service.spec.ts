@@ -242,4 +242,62 @@ describe('PreferenceService (Orchestrator Unit Tests)', () => {
       expect(result).toEqual(mockPlan);
     });
   });
+
+  describe('getConsumerSafetySummary (Cached Per-Consumer Screening)', () => {
+    it('should cache safe and flagged product IDs in AppCacheService and invalidate on profile update', async () => {
+      const store = new Map<string, any>();
+      const mockCache: any = {
+        getOrSet: jest.fn(async (key: string, _ttl: number, factory: () => Promise<any>) => {
+          if (store.has(key)) return store.get(key);
+          const val = await factory();
+          store.set(key, val);
+          return val;
+        }),
+        del: jest.fn(async (key: string) => {
+          store.delete(key);
+        }),
+      };
+      const mockEmitter: any = { emit: jest.fn() };
+
+      const cachedService = new PreferenceService(
+        repo as any,
+        conflictEvaluator as any,
+        metabolicCalculator as any,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        mockCache,
+        mockEmitter,
+      );
+
+      const loadProducts = jest.fn().mockResolvedValue([
+        { id: 101, name: 'Safe Oats' },
+        { id: 102, name: 'Peanut Snack' },
+      ]);
+      conflictEvaluator.evaluateProductConflict.mockImplementation((_p, prod: any) =>
+        prod.id === 101
+          ? ({ isSafeForUser: true, hasAllergenConflict: false, hasDietaryConflict: false } as any)
+          : ({ isSafeForUser: false, hasAllergenConflict: true, hasDietaryConflict: false } as any),
+      );
+
+      const first = await cachedService.getConsumerSafetySummary(10, loadProducts, mockProfile);
+      const second = await cachedService.getConsumerSafetySummary(10, loadProducts, mockProfile);
+
+      expect(loadProducts).toHaveBeenCalledTimes(1);
+      expect(first.safeCount).toBe(1);
+      expect(first.flaggedCount).toBe(1);
+      expect(first.safeProductIds).toEqual([101]);
+      expect(first.flaggedProductIds).toEqual([102]);
+      expect(second).toEqual(first);
+
+      repo.findOne.mockResolvedValue({ ...mockProfile } as any);
+      repo.save.mockImplementation(async (p: any) => p);
+      await cachedService.updateProfile(10, { allergies: ['Milk'] } as any);
+
+      expect(mockCache.del).toHaveBeenCalledWith('consumer:safety:10');
+      expect(mockEmitter.emit).toHaveBeenCalledWith('truelabel.preference.changed', { userId: 10 });
+      expect(store.has('consumer:safety:10')).toBe(false);
+    });
+  });
 });

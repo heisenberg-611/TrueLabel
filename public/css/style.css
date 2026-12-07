@@ -3,9 +3,9 @@
 :root {
   --ink: #0f172a;
   --ink-muted: #475569;
-  --surface: #ffffff;
-  --surface-alt: #f8fafc;
-  --border-light: #e2e8f0;
+  --surface: #fffdf7;
+  --surface-alt: #f6f0e2;
+  --border-light: #e0dccb;
   --border-dark: #0f172a;
   --verified-emerald: #047857;
   --verified-bg: #ecfdf5;
@@ -27,6 +27,14 @@ body {
   background-color: var(--surface-alt);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+}
+
+html:not(.dark) body {
+  background-color: #f6f0e2;
+  background-image:
+    radial-gradient(at 14% 4%, rgba(251, 247, 236, 0.92) 0px, transparent 55%),
+    radial-gradient(at 88% 12%, rgba(226, 234, 221, 0.45) 0px, transparent 50%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='64' height='64' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
 }
 
 h1, h2, h3, h4, .font-display {
@@ -282,6 +290,9 @@ html.dark {
 
 html.dark body {
   background-color: #090d16 !important;
+  background-image:
+    radial-gradient(ellipse 80% 45% at 20% 0%, rgba(14, 59, 46, 0.34), transparent 65%),
+    radial-gradient(ellipse 65% 40% at 85% 15%, rgba(16, 45, 20, 0.28), transparent 60%) !important;
   color: #f8fafc !important;
 }
 
@@ -1274,3 +1285,284 @@ html.dark .overflow-x-auto::-webkit-scrollbar-thumb {
 }
 
 
+
+
+/* ==========================================================================
+   FoodFacts-Inspired Editorial Surfaces, Meters & Tools (TrueLabel Integrated)
+   ========================================================================== */
+
+:root {
+  --ff-canvas: #f2f4f0;
+  --ff-cream: #f4efe0;
+  --ff-cream-border: #e0dccb;
+  --ff-forest: #0e3b2e;
+  --ff-forest-dark: #102d14;
+  --ff-forest-card: #123f31;
+  --ff-lime: #c9f24d;
+  --ff-orange: #ff941f;
+  --ff-amber-num: #ea7b15;
+  --ff-mute: #587466;
+  --ff-line: #e3e8e4;
+  --ff-v1: #b3261e;
+  --ff-v2: #e5533f;
+  --ff-v3: #f39a2b;
+  --ff-v4: #e9cf3a;
+  --ff-v5: #047857;
+}
+
+html.dark {
+  --ff-canvas: #090d16;
+  --ff-cream: #102019;
+  --ff-cream-border: #223b2e;
+  --ff-forest: #08231a;
+  --ff-forest-dark: #071911;
+  --ff-forest-card: #0e3326;
+  --ff-amber-num: #fb923c;
+  --ff-mute: #94a3b8;
+  --ff-line: #1f332a;
+}
+
+/* Warm Cream & Sage Editorial Bands */
+.tl-cream-band {
+  background-color: var(--ff-cream);
+  border: 1px solid var(--ff-cream-border);
+}
+
+html.dark .tl-cream-band {
+  background-color: #102019 !important;
+  border-color: #223b2e !important;
+}
+
+.tl-trust-ribbon {
+  background-color: var(--ff-forest-dark);
+  background-image: linear-gradient(125deg, #102d14 0%, #0e3b2e 100%);
+  color: #ffffff;
+}
+
+html.dark .tl-trust-ribbon {
+  background-color: #071f16 !important;
+  background-image: linear-gradient(125deg, #071b11 0%, #0b2d22 100%) !important;
+  border-color: rgba(201, 242, 77, 0.2) !important;
+}
+
+.tl-forest-panel {
+  background-color: var(--ff-forest);
+  background-image: url("/images/mesh-forest.svg");
+  background-size: cover;
+  background-position: center;
+  color: #ffffff;
+}
+
+html.dark .tl-forest-panel {
+  background-color: #071f16 !important;
+  border: 1px solid rgba(201, 242, 77, 0.16);
+}
+
+.tl-forest-footer {
+  background-color: var(--ff-forest-dark);
+  background-image: linear-gradient(180deg, rgba(16, 45, 20, 0.92), rgba(10, 28, 13, 0.97)), url("/images/mesh-forest.svg");
+  background-size: cover;
+  background-position: center;
+}
+
+html.dark .tl-forest-footer {
+  background-color: #06130b !important;
+  background-image: linear-gradient(180deg, rgba(6, 19, 11, 0.96), rgba(4, 14, 8, 0.99)), url("/images/mesh-forest.svg") !important;
+}
+
+/* Dark Mode Sync for Creamy & Forest Utility Classes */
+html.dark .bg-ff-cream,
+html.dark .bg-ff-cream\/70,
+html.dark .bg-ff-paper {
+  background-color: #11221b !important;
+}
+
+html.dark .border-ff-creamLine {
+  border-color: #223b2e !important;
+}
+
+html.dark .bg-white\/95:not([class*="dark:bg-"]),
+html.dark .bg-white\/90:not([class*="dark:bg-"]),
+html.dark .bg-white\/85:not([class*="dark:bg-"]),
+html.dark .bg-white\/80:not([class*="dark:bg-"]) {
+  background-color: rgba(15, 29, 23, 0.92) !important;
+}
+
+html.dark input.bg-transparent,
+html.dark input.bg-transparent:focus {
+  background-color: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+/* 5-Tier Score / Verdict Pill & Horizontal Meter (Adapted from article.css / home-v3.css) */
+.tl-verdict-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: 0.03em;
+  color: #ffffff;
+  background-color: var(--ff-mute);
+}
+.tl-verdict-pill::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.85);
+}
+.tl-verdict-pill.v1 { background-color: var(--ff-v1); }
+.tl-verdict-pill.v2 { background-color: var(--ff-v2); }
+.tl-verdict-pill.v3 { background-color: var(--ff-v3); color: #2b1a00; }
+.tl-verdict-pill.v3::before { background: rgba(43, 26, 0, 0.55); }
+.tl-verdict-pill.v4 { background-color: var(--ff-v4); color: #2b2300; }
+.tl-verdict-pill.v4::before { background: rgba(43, 35, 0, 0.5); }
+.tl-verdict-pill.v5 { background-color: var(--ff-v5); }
+
+.tl-score-scale {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.tl-score-seg {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.tl-score-bar {
+  display: block;
+  width: 100%;
+  height: 9px;
+  border-radius: 999px;
+  background-color: var(--seg-col);
+  opacity: 0.28;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.tl-score-seg.is-active .tl-score-bar {
+  opacity: 1;
+  height: 12px;
+  margin-top: -1.5px;
+  box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px var(--seg-col);
+}
+
+html.dark .tl-score-seg.is-active .tl-score-bar {
+  box-shadow: 0 0 0 2px #0f172a, 0 0 0 4px var(--seg-col);
+}
+
+.tl-score-label {
+  font-size: 10px;
+  font-weight: 600;
+  color: #475569;
+  text-align: center;
+  line-height: 1.15;
+}
+
+html.dark .tl-score-label {
+  color: #94a3b8;
+}
+
+.tl-score-seg.is-active .tl-score-label {
+  color: #0f172a;
+  font-weight: 800;
+}
+
+html.dark .tl-score-seg.is-active .tl-score-label {
+  color: #f8fafc;
+}
+
+/* Asymmetric 1 + 4 Bento Grid (Inspired by home-v3.css) */
+.tl-bento-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: stretch;
+}
+
+@media (max-width: 1023px) {
+  .tl-bento-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* 2-Column Numbered Editorial List (Inspired by ffh-mostread) */
+.tl-numbered-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 36px;
+  counter-reset: tl-rank;
+}
+
+@media (max-width: 767px) {
+  .tl-numbered-list {
+    grid-template-columns: 1fr;
+  }
+}
+
+.tl-numbered-item {
+  counter-increment: tl-rank;
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--ff-line);
+}
+
+.tl-numbered-item::before {
+  content: counter(tl-rank);
+  font-family: var(--font-display, 'Bricolage Grotesque', sans-serif);
+  font-size: 38px;
+  font-weight: 800;
+  line-height: 0.9;
+  color: var(--ff-amber-num);
+  min-width: 34px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Dark Forest Tools Showcase Grid (Collapses to mobile snap-scroll) */
+.tl-tools-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 1023px) {
+  .tl-tools-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 639px) {
+  .tl-tools-grid {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    gap: 10px;
+    padding-bottom: 4px;
+  }
+  .tl-tools-grid > a {
+    flex: 0 0 64%;
+    scroll-snap-align: start;
+  }
+}
+
+/* Diet-MisRAT-Inspired Risk Spectrum Track */
+.tl-risk-track {
+  height: 10px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #047857 0%, #3abb75 30%, #f39a2b 65%, #b3261e 100%);
+}
+
+/* Stack-Checker-Inspired Severity Left-Accent Card */
+.tl-severity-card {
+  border-left-width: 5px !important;
+}

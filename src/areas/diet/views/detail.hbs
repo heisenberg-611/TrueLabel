@@ -15,10 +15,31 @@
       </p>
     </div>
 
-    <div class="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-xl px-4 py-3 text-right shrink-0">
-      <div class="text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">Weekly meal adherence</div>
-      <div class="text-2xl font-black font-mono text-emerald-950 dark:text-white">{{plan.adherencePercentage}}%</div>
-      <div class="text-[11px] text-emerald-700 dark:text-emerald-400">Logged meal check-offs (N1-ready)</div>
+    <div class="bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-xl px-4 py-3 flex items-center gap-4 shrink-0">
+      {{#if dietVisual}}
+        <div class="relative w-16 h-16 shrink-0 flex items-center justify-center">
+          <svg class="w-16 h-16 -rotate-90" viewBox="0 0 64 64" aria-hidden="true">
+            <circle cx="32" cy="32" r="26" fill="none" stroke="currentColor" stroke-width="6" class="text-emerald-200 dark:text-emerald-900" />
+            <circle
+              cx="32"
+              cy="32"
+              r="26"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="6"
+              stroke-linecap="round"
+              stroke-dasharray="{{dietVisual.ringDashArray}}"
+              class="text-emerald-700 dark:text-ff-lime"
+            />
+          </svg>
+          <span class="absolute font-mono text-xs font-black text-emerald-950 dark:text-white">{{plan.adherencePercentage}}%</span>
+        </div>
+      {{/if}}
+      <div class="text-right">
+        <div class="text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">Weekly meal adherence</div>
+        <div class="text-2xl font-black font-mono text-emerald-950 dark:text-white">{{plan.adherencePercentage}}%</div>
+        <div class="text-[11px] text-emerald-700 dark:text-emerald-400">Logged meal check-offs</div>
+      </div>
     </div>
   </div>
 
@@ -35,12 +56,26 @@
   {{/if}}
 
   <!-- Documented Formula & Clinical Safety Card -->
-  <div class="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-5 space-y-2">
+  <div class="tl-cream-band rounded-xl p-4 sm:p-5 space-y-3">
     <div class="text-xs font-bold text-slate-900 dark:text-white">Documented energy &amp; macro derivation (Mifflin-St Jeor)</div>
-    <p class="text-xs font-mono text-slate-600 dark:text-slate-300 leading-relaxed">{{plan.formulaDescription}}</p>
-    <p class="text-[11px] text-slate-500 dark:text-slate-400">
-      Baseline BMR {{plan.bmr}} kcal &bull; Maintenance TDEE {{plan.tdee}} kcal &bull; Meal swaps enforce strict allergy/dietary clearance and &plusmn;15% daily calorie tolerance.
+    <p class="text-xs font-mono text-slate-700 dark:text-slate-300 leading-relaxed">{{plan.formulaDescription}}</p>
+    <p class="text-[11px] text-slate-600 dark:text-slate-400">
+      Baseline BMR {{plan.bmr}} kcal &bull; Maintenance TDEE {{plan.tdee}} kcal &bull; Meal swaps enforce strict allergy clearance and &plusmn;15% daily calorie tolerance.
     </p>
+    {{#if dietVisual}}
+      <div class="pt-1 space-y-1.5">
+        <div class="h-2.5 w-full rounded-full overflow-hidden flex bg-white/80 dark:bg-slate-800">
+          <div class="bg-emerald-700 h-full" style="width: {{dietVisual.proteinPct}}%;" title="Protein {{dietVisual.proteinPct}}%"></div>
+          <div class="bg-amber-500 h-full" style="width: {{dietVisual.carbsPct}}%;" title="Carbohydrates {{dietVisual.carbsPct}}%"></div>
+          <div class="bg-teal-600 h-full" style="width: {{dietVisual.fatPct}}%;" title="Healthy fats {{dietVisual.fatPct}}%"></div>
+        </div>
+        <div class="flex flex-wrap items-center gap-4 text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+          <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-700"></span> Protein {{dietVisual.proteinPct}}%</span>
+          <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-amber-500"></span> Carbs {{dietVisual.carbsPct}}%</span>
+          <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-teal-600"></span> Fat {{dietVisual.fatPct}}%</span>
+        </div>
+      </div>
+    {{/if}}
   </div>
 
   <!-- Day 1-7 Navigation Tabs -->

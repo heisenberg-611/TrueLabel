@@ -26,11 +26,11 @@
             <span class="text-slate-500 italic">No allergens declared yet</span>
           {{/if}}
 
-          {{#if userProfile.dietaryTags.length}}
-            <span class="text-slate-300">|</span>
-            <span class="font-bold text-slate-700">Lifestyle:</span>
-            {{#each userProfile.dietaryTags}}
-              <span class="px-2 py-0.5 rounded text-[11px] font-bold uppercase bg-slate-100 text-slate-800 border border-slate-200">
+          {{#if userProfile.dietaryPreferences.length}}
+            <span class="text-slate-300 dark:text-slate-600">|</span>
+            <span class="font-bold text-slate-700 dark:text-slate-200">Dietary Rules:</span>
+            {{#each userProfile.dietaryPreferences}}
+              <span class="px-2 py-0.5 rounded text-[11px] font-bold uppercase bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
                 {{this}}
               </span>
             {{/each}}
@@ -39,17 +39,17 @@
       </div>
 
       <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full md:w-auto">
-        <div class="flex items-center gap-3 p-3 bg-white rounded-xl border border-slate-200 text-xs">
-          <div class="text-center px-2 border-r border-slate-100">
-            <div class="font-mono text-lg font-black text-emerald-700">{{roleInsights.userSafeProductsCount}}</div>
-            <div class="text-[10px] uppercase font-bold text-slate-500">Safe Foods</div>
-          </div>
-          <div class="text-center px-2">
-            <div class="font-mono text-lg font-black text-rose-700">{{roleInsights.userAllergenConflictsCount}}</div>
-            <div class="text-[10px] uppercase font-bold text-slate-500">Flagged</div>
-          </div>
+        <div class="flex items-center p-1.5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 text-xs">
+          <a href="/catalog?safety=safe" class="text-center px-3 py-1.5 rounded-lg border-r border-slate-100 dark:border-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors cursor-pointer" title="View all {{roleInsights.userSafeProductsCount}} safe foods for your profile">
+            <div class="font-mono text-lg font-black text-emerald-700 dark:text-emerald-400">{{roleInsights.userSafeProductsCount}}</div>
+            <div class="text-[10px] uppercase font-bold text-slate-600 dark:text-slate-300">Safe Foods</div>
+          </a>
+          <a href="/catalog?safety=flagged" class="text-center px-3 py-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer" title="View all {{roleInsights.userAllergenConflictsCount}} flagged foods with allergen or diet alerts">
+            <div class="font-mono text-lg font-black text-rose-700 dark:text-rose-400">{{roleInsights.userAllergenConflictsCount}}</div>
+            <div class="text-[10px] uppercase font-bold text-slate-600 dark:text-slate-300">Flagged</div>
+          </a>
         </div>
-        <a href="/personal/profile" class="px-4 py-2.5 rounded-xl bg-slate-950 hover:bg-slate-800 text-white font-bold text-xs uppercase tracking-wider text-center transition-colors shadow-sm">
+        <a href="/personal/profile" class="min-h-[44px] inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-slate-950 hover:bg-slate-800 dark:bg-emerald-700 dark:hover:bg-emerald-600 text-white font-bold text-xs uppercase tracking-wider text-center transition-colors shadow-sm">
           Update Allergen Profile
         </a>
       </div>
@@ -177,171 +177,164 @@
     </div>
   {{/if}}
 
-  <!-- SECTION 1: ASYMMETRIC EDITORIAL HERO -->
-  <section data-regulatory-zone="hero" data-bg="#fbfbfb" data-fg="#0f172a" data-acc="#059669" class="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center pt-2 sm:pt-4 lg:pt-6">
-    <!-- Left Column (7 cols): Editorial Mission & Omnibar -->
-    <div class="lg:col-span-7 space-y-6">
-      
+  <!-- SECTION 1: ASYMMETRIC EDITORIAL HERO & SPECIMEN DOSSIER -->
+  <section data-regulatory-zone="hero" data-bg="#f2f4f0" data-fg="#0f172a" data-acc="#0e3b2e" class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center pt-2 sm:pt-4 lg:pt-6">
+    <!-- Left Column (7 cols): Plain-English Mission & Pill Omnibar -->
+    <div class="lg:col-span-7 space-y-5">
       <div class="space-y-3">
-        <span class="text-xs font-bold tracking-wider uppercase text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded border border-emerald-200">
-          Independent Food Quality & Safety Standard
+        <span class="inline-flex items-center gap-2 text-xs font-bold text-ff-forest dark:text-ff-lime bg-emerald-50 dark:bg-emerald-950/70 px-3 py-1 rounded-full border border-emerald-200 dark:border-emerald-800">
+          <span class="w-2 h-2 rounded-full bg-ff-orange inline-block"></span>
+          Independent food quality &amp; safety standard
         </span>
-        
-        <h1 class="font-display font-extrabold text-4xl sm:text-5xl lg:text-6xl text-slate-950 dark:text-white tracking-tight leading-[1.08]">
-          Every ingredient decoded.<br />
-          Every safety claim verified.
+
+        <h1 class="font-display font-extrabold text-4xl sm:text-5xl lg:text-[3.4rem] text-slate-950 dark:text-white tracking-tight leading-[1.06]">
+          What&rsquo;s really inside your food, explained clearly.
         </h1>
 
-        <p class="text-slate-600 text-base sm:text-lg leading-relaxed max-w-2xl pt-1">
-          TrueLabel brings forensic transparency to packaged groceries. We compute an explainable 0–100 Food Quality Score, audit manufacturer credentials against national regulatory registries (BSTI, BFSA, FDA), and protect households against concealed allergens.
+        <p class="text-slate-600 dark:text-slate-300 text-base sm:text-lg leading-relaxed max-w-2xl">
+          Every ingredient decoded. TrueLabel scores packaged groceries from 0 to 100, verifies manufacturer licences against BSTI, BFSA, and FDA registries, and flags allergens before they reach your kitchen.
         </p>
       </div>
 
-      <!-- Live Omnibar Search & Barcode Lookup -->
-      <div class="space-y-3 pt-2">
-        <form action="/catalog" method="GET" class="flex flex-col sm:flex-row items-stretch gap-2 bg-white p-2 rounded-xl border-2 border-slate-900 shadow-[0_4px_20px_-4px_rgba(15,23,42,0.12)]">
-          <div class="relative flex-grow">
-            <div class="absolute inset-y-0 left-3.5 flex items-center pointer-events-none text-slate-400">
-              <svg class="w-5 h-5 text-slate-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+      <!-- Live Pill Omnibar Search & Barcode Lookup -->
+      <div class="space-y-3 pt-1">
+        <form action="/catalog" method="GET" class="flex flex-col sm:flex-row items-stretch gap-2 bg-white dark:bg-slate-900 p-1.5 sm:pl-3 rounded-2xl sm:rounded-full border-2 border-slate-900 dark:border-emerald-500/70 shadow-[0_6px_24px_-6px_rgba(14,59,46,0.16)]">
+          <div class="relative flex-grow flex items-center">
+            <div class="pl-2.5 pr-1 flex items-center pointer-events-none text-slate-500 dark:text-slate-400">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
             </div>
             <input
               type="text"
               name="q"
-              placeholder="Search by food name, brand, or barcode (e.g. Oat, Peanut, 890123...)"
-              class="w-full pl-11 pr-4 py-3 bg-transparent text-slate-900 text-sm font-semibold focus:outline-none placeholder-slate-400 font-sans"
+              placeholder="Search food name, brand, or barcode (e.g. Oat, Peanut, 890123...)"
+              class="w-full px-2.5 py-2.5 bg-transparent text-slate-900 dark:text-white text-sm font-semibold focus:outline-none placeholder-slate-400 dark:placeholder-slate-500 font-sans"
             />
           </div>
           <button
             type="submit"
-            class="px-6 py-3 bg-slate-950 hover:bg-slate-800 text-white font-bold text-xs uppercase tracking-wider rounded-lg transition-colors flex items-center justify-center gap-2 whitespace-nowrap shadow-sm"
+            class="min-h-[44px] px-6 py-2.5 bg-ff-orange hover:bg-amber-400 text-slate-950 font-extrabold text-xs rounded-xl sm:rounded-full transition-colors flex items-center justify-center gap-2 whitespace-nowrap shadow-sm"
           >
-            <span>Inspect Catalog</span>
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
+            <span>Inspect catalog</span>
           </button>
         </form>
 
         <!-- Discovery Filter Query Chips -->
-        <div class="flex flex-wrap items-center gap-2 text-xs text-slate-600 pt-1">
-          <span class="font-bold text-slate-500">Quick queries:</span>
+        <div class="flex flex-wrap items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
+          <span class="font-bold text-slate-500 dark:text-slate-400 mr-1">Popular checks:</span>
           {{#each quickCategories}}
-            <a href="/catalog?category={{urlEncode this}}" class="px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-800 font-medium transition-colors border border-slate-200">{{this}}</a>
+            <a href="/catalog?category={{urlEncode this}}" class="px-3 py-1 rounded-full bg-white dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-semibold transition-colors border border-slate-200 dark:border-slate-700">{{this}}</a>
           {{/each}}
           {{#each quickTags}}
-            <a href="/catalog?tag={{urlEncode this}}" class="px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-800 font-medium transition-colors border border-slate-200">{{this}}</a>
+            <a href="/catalog?tag={{urlEncode this}}" class="px-3 py-1 rounded-full bg-white dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-semibold transition-colors border border-slate-200 dark:border-slate-700">{{this}}</a>
           {{/each}}
         </div>
       </div>
 
-      <!-- Quick Action Buttons (44px Accessible Touch Targets) -->
-      <div class="flex flex-wrap items-center gap-2.5 sm:gap-3 pt-2">
-        <a href="/catalog/scan" class="min-h-[44px] flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs uppercase tracking-wider transition-all shadow-sm">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7V5a2 2 0 012-2h2m10 0h2a2 2 0 012 2v2m0 10v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 9v6m3-6v6m3-6v6m3-6v6"/></svg>
-          <span>Scan Barcode (OCR)</span>
+      <!-- Primary Action Buttons (44px Accessible Touch Targets) -->
+      <div class="flex flex-wrap items-center gap-2.5 pt-1">
+        <a href="/catalog/scan" class="min-h-[44px] flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-ff-forest hover:bg-emerald-900 text-white font-bold text-xs transition-colors shadow-sm">
+          <svg class="w-4 h-4 text-ff-lime" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7V5a2 2 0 012-2h2m10 0h2a2 2 0 012 2v2m0 10v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 9v6m3-6v6m3-6v6m3-6v6"/></svg>
+          <span>Scan barcode or label</span>
         </a>
-        <a href="/catalog" class="min-h-[44px] flex items-center justify-center px-4 sm:px-5 py-2.5 rounded-lg bg-slate-900 text-white hover:bg-slate-800 font-bold text-xs uppercase tracking-wider transition-all shadow-sm">
-          Browse All Foods ({{stats.products}})
+        <a href="/catalog" class="min-h-[44px] flex items-center justify-center px-5 py-2.5 rounded-full bg-slate-900 dark:bg-slate-800 text-white hover:bg-slate-800 dark:hover:bg-slate-700 font-bold text-xs transition-colors shadow-sm">
+          Browse foods ({{stats.products}})
         </a>
-        <a href="/safety/licence/verify" class="min-h-[44px] flex items-center justify-center px-4 sm:px-5 py-2.5 rounded-lg bg-white border border-slate-300 text-slate-800 hover:bg-slate-50 font-bold text-xs uppercase tracking-wider transition-all shadow-sm">
-          Verify Government Licence
+        <a href="/safety/licence/verify" class="min-h-[44px] flex items-center justify-center px-5 py-2.5 rounded-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 font-bold text-xs transition-colors shadow-sm">
+          Verify licence
         </a>
         {{#if user}}
-          <a href="/personal/profile" class="min-h-[44px] flex items-center justify-center px-4 sm:px-5 py-2.5 rounded-lg bg-emerald-50 border border-emerald-300 text-emerald-800 hover:bg-emerald-100 font-bold text-xs uppercase tracking-wider transition-all">
-            My Allergen Profile
+          <a href="/personal/profile" class="min-h-[44px] flex items-center justify-center px-5 py-2.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 font-bold text-xs transition-colors">
+            My allergen profile
           </a>
         {{/if}}
       </div>
-
     </div>
 
-    <!-- Right Column (5 cols): Authentic Specimen Product Dossier -->
+    <!-- Right Column (5 cols): Specimen Product Dossier with 5-Segment Verdict Meter -->
     <div class="lg:col-span-5">
-      <div class="bg-white border-2 border-slate-900 rounded-2xl p-6 shadow-[0_8px_30px_rgb(0,0,0,0.06)] relative overflow-hidden">
-        
+      <div class="bg-white dark:bg-slate-900 border-2 border-slate-900 dark:border-slate-700 rounded-2xl p-5 sm:p-6 shadow-[0_10px_30px_rgb(14,59,46,0.08)] relative overflow-hidden">
         <!-- Dossier Header -->
-        <div class="flex items-center justify-between border-b-2 border-slate-900 pb-4 mb-4">
+        <div class="flex items-start justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4 mb-4">
           <div>
-            <div class="text-[10px] font-mono uppercase font-bold tracking-wider text-slate-500">Official TrueLabel Dossier</div>
-            <div class="font-extrabold text-slate-950 text-base leading-tight mt-0.5">
+            <div class="text-[11px] font-mono font-bold text-slate-500 dark:text-slate-400">TrueLabel specimen audit</div>
+            <div class="font-extrabold text-slate-950 dark:text-white text-base leading-tight mt-0.5">
               {{#if dossierProduct}}{{dossierProduct.brand}} {{dossierProduct.name}}{{else}}PureHarvest Organic Oat Drink{{/if}}
             </div>
           </div>
-          <span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase {{#if dossierSpecimen.tierInfo}}{{dossierSpecimen.tierInfo.badgeBgClass}}{{else}}{{#if (gte dossierProduct.qualityScore 80)}}bg-emerald-100 text-emerald-800 border border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800{{else}}{{#if (gte dossierProduct.qualityScore 60)}}bg-amber-100 text-amber-800 border border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800{{else}}bg-rose-100 text-rose-800 border border-rose-300 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800{{/if}}{{/if}}{{/if}}">
-            {{#if dossierSpecimen.tierInfo}}{{dossierSpecimen.tierInfo.badgeLabel}}{{else}}{{#if (gte dossierProduct.qualityScore 80)}}Verified Record{{else}}{{#if (gte dossierProduct.qualityScore 60)}}Moderate Formulation{{else}}Quality Alert Flagged{{/if}}{{/if}}{{/if}}
+          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold shrink-0 {{#if dossierSpecimen.tierInfo}}{{dossierSpecimen.tierInfo.badgeBgClass}}{{else}}{{#if (gte dossierProduct.qualityScore 80)}}bg-emerald-100 text-emerald-800 border border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800{{else}}{{#if (gte dossierProduct.qualityScore 60)}}bg-amber-100 text-amber-800 border border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800{{else}}bg-rose-100 text-rose-800 border border-rose-300 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800{{/if}}{{/if}}{{/if}}">
+            {{#if dossierSpecimen.tierInfo}}{{dossierSpecimen.tierInfo.badgeLabel}}{{else}}{{#if (gte dossierProduct.qualityScore 80)}}Verified record{{else}}{{#if (gte dossierProduct.qualityScore 60)}}Moderate formulation{{else}}Quality alert{{/if}}{{/if}}{{/if}}
           </span>
         </div>
 
-        <!-- The Quality Score Highlight -->
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 bg-slate-50 rounded-xl border border-slate-200 mb-4">
-          <div>
-            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Food Quality Score</div>
-            <div class="text-3xl font-black font-mono tracking-tight {{#if dossierSpecimen.tierInfo}}{{dossierSpecimen.tierInfo.textColorClass}}{{else}}{{#if (gte dossierProduct.qualityScore 80)}}text-emerald-700 dark:text-emerald-400{{else}}{{#if (gte dossierProduct.qualityScore 60)}}text-amber-700 dark:text-amber-400{{else}}text-rose-700 dark:text-rose-400{{/if}}{{/if}}{{/if}}">
-              {{#if dossierProduct}}{{dossierProduct.qualityScore}}{{else}}92{{/if}}<span class="text-lg text-slate-400 font-bold">/100</span>
+        <!-- Quality Score + 5-Segment Meter -->
+        <div class="p-4 rounded-xl bg-ff-cream/70 dark:bg-slate-800/70 border border-ff-creamLine dark:border-slate-700 mb-4 space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <div class="text-[11px] font-bold text-slate-600 dark:text-slate-400">Food quality score</div>
+              <div class="text-3xl font-black font-mono tracking-tight {{#if dossierSpecimen.tierInfo}}{{dossierSpecimen.tierInfo.textColorClass}}{{else}}{{#if (gte dossierProduct.qualityScore 80)}}text-emerald-700 dark:text-emerald-400{{else}}{{#if (gte dossierProduct.qualityScore 60)}}text-amber-700 dark:text-amber-400{{else}}text-rose-700 dark:text-rose-400{{/if}}{{/if}}{{/if}}">
+                {{#if dossierProduct}}{{dossierProduct.qualityScore}}{{else}}92{{/if}}<span class="text-base text-slate-400 font-bold">/100</span>
+              </div>
             </div>
-            <div class="text-[11px] font-bold mt-0.5 {{#if dossierSpecimen.tierInfo}}{{dossierSpecimen.tierInfo.tierColorClass}}{{else}}{{#if (gte dossierProduct.qualityScore 80)}}text-emerald-800 dark:text-emerald-300{{else}}{{#if (gte dossierProduct.qualityScore 60)}}text-amber-800 dark:text-amber-300{{else}}text-rose-800 dark:text-rose-400{{/if}}{{/if}}{{/if}}">
-              {{#if dossierSpecimen.tierInfo}}{{dossierSpecimen.tierInfo.tierLabel}}{{else}}{{#if (gte dossierProduct.qualityScore 80)}}Tier 1 · Superior Transparency{{else}}{{#if (gte dossierProduct.qualityScore 60)}}Tier 2 · Moderate Quality{{else}}Tier 3 · Elevated Processing & Additives{{/if}}{{/if}}{{/if}}
+            <div class="text-left sm:text-right text-xs space-y-0.5">
+              <div class="text-slate-500 dark:text-slate-400">Serving: <strong class="text-slate-800 dark:text-slate-200">{{#if dossierProduct}}{{dossierProduct.servingSize}}{{dossierProduct.servingUnit}}{{else}}250 ml{{/if}}</strong></div>
+              <div class="text-slate-500 dark:text-slate-400">Category: <strong class="text-slate-800 dark:text-slate-200">{{#if dossierProduct}}{{dossierProduct.category}}{{else}}Beverages{{/if}}</strong></div>
+              <div class="text-slate-500 dark:text-slate-400">Barcode: <strong class="text-slate-800 dark:text-slate-200 font-mono">{{#if dossierProduct}}{{dossierProduct.barcode}}{{else}}9312345678901{{/if}}</strong></div>
             </div>
           </div>
-          <div class="text-right text-xs space-y-1">
-            <div class="text-slate-500 font-medium">Serving: <strong class="text-slate-800">{{#if dossierProduct}}{{dossierProduct.servingSize}}{{dossierProduct.servingUnit}}{{else}}250 ml{{/if}}</strong></div>
-            <div class="text-slate-500 font-medium">Category: <strong class="text-slate-800">{{#if dossierProduct}}{{dossierProduct.category}}{{else}}Beverages{{/if}}</strong></div>
-            <div class="text-slate-500 font-medium">Barcode: <strong class="text-slate-800 font-mono">{{#if dossierProduct}}{{dossierProduct.barcode}}{{else}}9312345678901{{/if}}</strong></div>
-          </div>
+
+          {{> _score_meter scoreMeter=dossierScoreMeter}}
         </div>
 
         <!-- Forensic Specimen Breakdown Grid -->
-        <div class="space-y-2.5 text-xs">
-          <!-- Row 1: Additive Check -->
-          <div class="flex items-center justify-between py-1.5 border-b border-slate-100">
-            <span class="text-slate-600 font-medium">Synthetic Additives / Binders:</span>
+        <div class="space-y-2 text-xs">
+          <div class="flex items-center justify-between py-1.5 border-b border-slate-100 dark:border-slate-800">
+            <span class="text-slate-600 dark:text-slate-400 font-medium">Synthetic additives:</span>
             {{#if dossierSpecimen.additivesSummary}}
               <span class="font-bold px-2 py-0.5 rounded {{dossierSpecimen.additivesSummary.badgeClass}}">
                 {{dossierSpecimen.additivesSummary.label}}
               </span>
             {{else}}
-              <span class="font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">0 Detected (Clean Label)</span>
+              <span class="font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded">0 detected</span>
             {{/if}}
           </div>
 
-          <!-- Row 2: Allergen Integrity -->
-          <div class="flex items-center justify-between py-1.5 border-b border-slate-100">
-            <span class="text-slate-600 font-medium">Allergen Declarations:</span>
+          <div class="flex items-center justify-between py-1.5 border-b border-slate-100 dark:border-slate-800">
+            <span class="text-slate-600 dark:text-slate-400 font-medium">Allergen declarations:</span>
             {{#if dossierSpecimen.allergensSummary}}
               <span class="font-bold px-2 py-0.5 rounded {{dossierSpecimen.allergensSummary.badgeClass}}">
                 {{dossierSpecimen.allergensSummary.label}}
               </span>
             {{else}}
-              <span class="font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">0 Declared (Clean Formulation)</span>
+              <span class="font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded">0 declared</span>
             {{/if}}
           </div>
 
-          <!-- Row 3: Nutrition Benchmark -->
-          <div class="flex items-center justify-between py-1.5 border-b border-slate-100">
-            <span class="text-slate-600 font-medium">Sugar Saturation:</span>
+          <div class="flex items-center justify-between py-1.5 border-b border-slate-100 dark:border-slate-800">
+            <span class="text-slate-600 dark:text-slate-400 font-medium">Sugar saturation:</span>
             {{#if dossierSpecimen.sugarSummary}}
               <span class="{{dossierSpecimen.sugarSummary.colorClass}}">
                 {{dossierSpecimen.sugarSummary.label}}
               </span>
             {{else}}
-              <span class="font-bold text-emerald-700 font-mono">2.8g / 100ml (Low Density)</span>
+              <span class="font-bold text-emerald-700 dark:text-emerald-400 font-mono">2.8g / 100ml</span>
             {{/if}}
           </div>
 
-          <!-- Row 4: Government Accreditation -->
-          <div class="flex items-center justify-between py-1.5 border-b border-slate-100">
-            <span class="text-slate-600 font-medium">National Licence:</span>
-            <span class="font-bold font-mono text-slate-900">
-              {{#if dossierSpecimen.nationalLicence}}{{dossierSpecimen.nationalLicence}}{{else}}BSTI-FOOD-2024-001 (Valid){{/if}}
+          <div class="flex items-center justify-between py-1.5 border-b border-slate-100 dark:border-slate-800">
+            <span class="text-slate-600 dark:text-slate-400 font-medium">National licence:</span>
+            <span class="font-bold font-mono text-slate-900 dark:text-slate-200">
+              {{#if dossierSpecimen.nationalLicence}}{{dossierSpecimen.nationalLicence}}{{else}}BSTI-FOOD-2024-001{{/if}}
             </span>
           </div>
         </div>
 
         <!-- Declared Ingredients Snippet -->
-        <div class="mt-4 p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs">
-          <div class="font-bold text-slate-800 mb-1">Declared Ingredients:</div>
-          <div class="text-slate-600 leading-relaxed font-medium">
+        <div class="mt-3.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs">
+          <div class="font-bold text-slate-800 dark:text-slate-200 mb-1">Declared ingredients</div>
+          <div class="text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
             {{#if dossierProduct.ingredients.length}}
               {{#each dossierProduct.ingredients}}
-                <span class="{{#if this.isAllergen}}font-bold text-amber-700 underline decoration-amber-400{{else}}{{#if this.additiveCode}}font-bold text-rose-700{{/if}}{{/if}}">{{this.name}}{{#if this.additiveCode}} ({{this.additiveCode}}){{/if}}{{#unless @last}}, {{/unless}}</span>
+                <span class="{{#if this.isAllergen}}font-bold text-amber-700 dark:text-amber-300 underline decoration-amber-400{{else}}{{#if this.additiveCode}}font-bold text-rose-700 dark:text-rose-400{{/if}}{{/if}}">{{this.name}}{{#if this.additiveCode}} ({{this.additiveCode}}){{/if}}{{#unless @last}}, {{/unless}}</span>
               {{/each}}
             {{else}}
               {{#if dossierProduct.description}}{{dossierProduct.description}}{{else}}Filtered Water, Organic Whole Oats (15%), Cold-Pressed Sunflower Oil, Sea Salt.{{/if}}
@@ -350,44 +343,91 @@
         </div>
 
         <!-- Action Button -->
-        <div class="mt-4 pt-3 border-t border-slate-100">
+        <div class="mt-4">
           <a
             href="{{#if dossierProduct}}/catalog/product/{{dossierProduct.id}}{{else}}/catalog{{/if}}"
-            class="w-full py-2.5 px-4 rounded-lg bg-slate-950 hover:bg-slate-800 text-white font-bold text-xs uppercase tracking-wider text-center flex items-center justify-center gap-2 transition-colors shadow-sm"
+            class="min-h-[44px] w-full py-2.5 px-4 rounded-full bg-ff-forest hover:bg-emerald-900 text-white font-bold text-xs text-center flex items-center justify-center transition-colors shadow-sm"
           >
-            <span>Inspect Full Product Nutrition Facts</span>
-            <span>&rarr;</span>
+            Inspect full nutrition facts
           </a>
         </div>
-
       </div>
     </div>
   </section>
 
-  <!-- SECTION 2: HOW THE TRUELABEL SCORE IS CALCULATED (MATHEMATICAL ARCHITECTURE) -->
-  <section data-regulatory-zone="formula" data-bg="#f8faf9" data-fg="#0b0b0c" data-acc="#047857" class="bg-white dark:bg-[#141413] border border-slate-200 dark:border-white/10 rounded-2xl p-8 sm:p-10 shadow-sm space-y-8">
-    <div class="max-w-3xl">
-      <span class="text-xs font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-2.5 py-1 rounded border border-emerald-200 dark:border-emerald-800">
-        Scientific Methodology
+  <!-- TRUST & TRANSPARENCY COMPACT DARK RIBBON -->
+  <section aria-label="Registry verification metrics" class="tl-trust-ribbon rounded-2xl bg-ff-forestDark dark:bg-[#081f15] border border-emerald-950/90 dark:border-emerald-900/70 px-6 py-5 text-white shadow-md">
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 items-center">
+      <div>
+        <div class="text-2xl sm:text-3xl font-black font-mono text-ff-lime">{{stats.products}}</div>
+        <div class="text-xs font-semibold text-emerald-100 mt-0.5">Packaged foods audited</div>
+      </div>
+      <div>
+        <div class="text-2xl sm:text-3xl font-black font-mono text-white">{{stats.documents}}</div>
+        <div class="text-xs font-semibold text-emerald-100 mt-0.5">Lab &amp; trade certificates logged</div>
+      </div>
+      <div>
+        <div class="text-2xl sm:text-3xl font-black font-mono text-ff-lime">{{stats.approvedDocs}}</div>
+        <div class="text-xs font-semibold text-emerald-100 mt-0.5">Inspector-approved records</div>
+      </div>
+      <div>
+        <div class="text-2xl sm:text-3xl font-black font-mono text-ff-orange">100%</div>
+        <div class="text-xs font-semibold text-emerald-100 mt-0.5">Deterministic, zero sponsored scores</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 2: HARM SPECTRUM & 5-PILLAR SCORE FORMULA (CREAM EDITORIAL BAND) -->
+  <section data-regulatory-zone="formula" data-bg="#f4efe0" data-fg="#0b0b0c" data-acc="#047857" class="tl-cream-band rounded-2xl p-6 sm:p-10 shadow-sm space-y-7">
+    <div class="max-w-3xl space-y-2">
+      <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-white/80 dark:bg-slate-800 text-ff-forest dark:text-ff-lime border border-ff-creamLine dark:border-slate-700">
+        The TrueLabel Food Quality Formula
       </span>
-      <h2 class="font-display font-bold text-3xl sm:text-4xl text-slate-950 dark:text-slate-100 tracking-tight mt-2">
-        The TrueLabel 0–100 Food Quality Formula
+      <h2 class="font-display font-extrabold text-3xl sm:text-4xl text-slate-950 dark:text-slate-100 tracking-tight">
+        We don&rsquo;t just count calories. We screen for what harms.
       </h2>
-      <p class="text-slate-600 dark:text-slate-400 text-sm sm:text-base mt-2 leading-relaxed">
-        Every packaged food receives a deterministic, reproducible score computed from five configurable, mathematically weighted pillars &mdash; with full breakdown cards, snapshot history, and honest provisional labels whenever records are still accumulating.
+      <p class="text-slate-700 dark:text-slate-300 text-sm sm:text-base leading-relaxed">
+        Every food gets a reproducible 0&ndash;100 score across five open weights. When safety records are incomplete, we clearly mark those parts provisional instead of guessing.
       </p>
+    </div>
+
+    <!-- 4-Stage Harm Spectrum Guide -->
+    <div class="bg-white/85 dark:bg-slate-900/80 border border-ff-creamLine dark:border-slate-800 rounded-xl p-4 sm:p-5 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-slate-700 dark:text-slate-200">
+        <span>Food harm &amp; quality spectrum</span>
+        <span class="font-mono text-slate-500 dark:text-slate-400">Clean formulation &rarr; Statutory quarantine</span>
+      </div>
+      <div class="tl-risk-track" role="img" aria-label="Harm spectrum from clean label green to statutory quarantine red"></div>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-[11px] leading-snug pt-0.5">
+        <div>
+          <span class="font-extrabold text-emerald-800 dark:text-emerald-400">80&ndash;100 Clean label</span>
+          <p class="text-slate-600 dark:text-slate-400 mt-0.5">Minimal additives, sound nutrition, verified compliance.</p>
+        </div>
+        <div>
+          <span class="font-extrabold text-amber-700 dark:text-amber-300">60&ndash;79 Mild processing</span>
+          <p class="text-slate-600 dark:text-slate-400 mt-0.5">Acceptable balance with minor sugar, salt, or binder flags.</p>
+        </div>
+        <div>
+          <span class="font-extrabold text-orange-700 dark:text-orange-400">40&ndash;59 Caution tier</span>
+          <p class="text-slate-600 dark:text-slate-400 mt-0.5">Synthetic additives, heavy sodium, or pending papers.</p>
+        </div>
+        <div>
+          <span class="font-extrabold text-rose-700 dark:text-rose-400">0&ndash;39 High concern</span>
+          <p class="text-slate-600 dark:text-slate-400 mt-0.5">Banned ingredients, open recalls, or 35-pt quarantine cap.</p>
+        </div>
+      </div>
     </div>
 
     <!-- The 5-Part Segmented Visual Bar -->
     <div class="space-y-2">
-      <div class="h-3 w-full rounded-full overflow-hidden flex bg-slate-100 dark:bg-slate-800 shadow-inner">
+      <div class="h-3 w-full rounded-full overflow-hidden flex bg-white/80 dark:bg-slate-800 shadow-inner">
         <div class="bg-emerald-700 h-full" style="width: {{#if scoringConfig}}{{scoringConfig.ingredientWeight}}{{else}}35{{/if}}%;" title="{{#if scoringConfig}}{{scoringConfig.ingredientWeight}}{{else}}35{{/if}}% Ingredients &amp; Allergens"></div>
         <div class="bg-teal-600 h-full" style="width: {{#if scoringConfig}}{{scoringConfig.nutritionWeight}}{{else}}30{{/if}}%;" title="{{#if scoringConfig}}{{scoringConfig.nutritionWeight}}{{else}}30{{/if}}% Nutrition Profile"></div>
         <div class="bg-blue-600 h-full" style="width: {{#if scoringConfig}}{{scoringConfig.verificationWeight}}{{else}}15{{/if}}%;" title="{{#if scoringConfig}}{{scoringConfig.verificationWeight}}{{else}}15{{/if}}% Verification &amp; Licences"></div>
         <div class="bg-amber-600 h-full" style="width: {{#if scoringConfig}}{{scoringConfig.recallWeight}}{{else}}10{{/if}}%;" title="{{#if scoringConfig}}{{scoringConfig.recallWeight}}{{else}}10{{/if}}% Recall &amp; Safety Incidents"></div>
         <div class="bg-indigo-600 h-full" style="width: {{#if scoringConfig}}{{scoringConfig.communityWeight}}{{else}}10{{/if}}%;" title="{{#if scoringConfig}}{{scoringConfig.communityWeight}}{{else}}10{{/if}}% Community Feedback"></div>
       </div>
-      <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300 pt-1">
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300 pt-1">
         <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-700"></span> {{#if scoringConfig}}{{scoringConfig.ingredientWeight}}{{else}}35{{/if}}% Ingredients &amp; Allergens</span>
         <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-teal-600"></span> {{#if scoringConfig}}{{scoringConfig.nutritionWeight}}{{else}}30{{/if}}% Nutrition Balance</span>
         <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-blue-600"></span> {{#if scoringConfig}}{{scoringConfig.verificationWeight}}{{else}}15{{/if}}% Verification &amp; Licences</span>
@@ -397,234 +437,413 @@
     </div>
 
     <!-- The 5 Pillar Columns -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 pt-2">
-      <!-- Pillar 1 -->
-      <div class="p-5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 flex flex-col justify-between space-y-4">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+      <div class="p-5 rounded-xl bg-white dark:bg-slate-900/90 border border-ff-creamLine dark:border-slate-800 flex flex-col justify-between space-y-4">
         <div>
-          <div class="font-mono text-xs font-bold text-emerald-800 dark:text-emerald-400 uppercase tracking-wider">Weight: {{#if scoringConfig}}{{scoringConfig.ingredientWeight}}{{else}}35{{/if}}%</div>
+          <div class="font-mono text-xs font-bold text-emerald-800 dark:text-emerald-400">Weight: {{#if scoringConfig}}{{scoringConfig.ingredientWeight}}{{else}}35{{/if}}%</div>
           <h3 class="font-extrabold text-slate-900 dark:text-white text-sm mt-1">Ingredients &amp; Allergens</h3>
           <p class="text-xs text-slate-600 dark:text-slate-300 mt-2 leading-relaxed">
-            Checks declared ingredients against the FoodRule base. Warning-tier additives, caution limits, and unclassified items reduce the score proportionally.
+            Checks declared ingredients against our safety rule base so hidden binders and warning additives lower the score fairly.
           </p>
         </div>
-        <div class="text-[11px] font-bold text-slate-500 dark:text-slate-400 pt-3 border-t border-slate-200 dark:border-slate-800">
-          Rule-Based Screening
+        <div class="text-[11px] font-bold text-slate-500 dark:text-slate-400 pt-3 border-t border-slate-100 dark:border-slate-800">
+          Rule-based screening
         </div>
       </div>
 
-      <!-- Pillar 2 -->
-      <div class="p-5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 flex flex-col justify-between space-y-4">
+      <div class="p-5 rounded-xl bg-white dark:bg-slate-900/90 border border-ff-creamLine dark:border-slate-800 flex flex-col justify-between space-y-4">
         <div>
-          <div class="font-mono text-xs font-bold text-teal-800 dark:text-teal-400 uppercase tracking-wider">Weight: {{#if scoringConfig}}{{scoringConfig.nutritionWeight}}{{else}}30{{/if}}%</div>
+          <div class="font-mono text-xs font-bold text-teal-800 dark:text-teal-400">Weight: {{#if scoringConfig}}{{scoringConfig.nutritionWeight}}{{else}}30{{/if}}%</div>
           <h3 class="font-extrabold text-slate-900 dark:text-white text-sm mt-1">Nutrition Balance</h3>
           <p class="text-xs text-slate-600 dark:text-slate-300 mt-2 leading-relaxed">
-            Evaluates per-100g/ml sugars, saturated fats, salt equivalent, and calories against WHO/FDA thresholds, rewarding dietary protein and fiber.
+            Measures sugar, saturated fat, salt, and energy per 100g/ml against WHO/FDA thresholds while rewarding fiber and protein.
           </p>
         </div>
-        <div class="text-[11px] font-bold text-slate-500 dark:text-slate-400 pt-3 border-t border-slate-200 dark:border-slate-800">
-          Nutrient Density Model
+        <div class="text-[11px] font-bold text-slate-500 dark:text-slate-400 pt-3 border-t border-slate-100 dark:border-slate-800">
+          Nutrient density model
         </div>
       </div>
 
-      <!-- Pillar 3 -->
-      <div class="p-5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 flex flex-col justify-between space-y-4">
+      <div class="p-5 rounded-xl bg-white dark:bg-slate-900/90 border border-ff-creamLine dark:border-slate-800 flex flex-col justify-between space-y-4">
         <div>
-          <div class="font-mono text-xs font-bold text-blue-800 dark:text-blue-400 uppercase tracking-wider">Weight: {{#if scoringConfig}}{{scoringConfig.verificationWeight}}{{else}}15{{/if}}%</div>
+          <div class="font-mono text-xs font-bold text-blue-800 dark:text-blue-400">Weight: {{#if scoringConfig}}{{scoringConfig.verificationWeight}}{{else}}15{{/if}}%</div>
           <h3 class="font-extrabold text-slate-900 dark:text-white text-sm mt-1">Verification &amp; Licences</h3>
           <p class="text-xs text-slate-600 dark:text-slate-300 mt-2 leading-relaxed">
-            Audits inspector-approved certificates and valid BSTI/BFSA/FDA manufacturer licences. Pending or missing filings are marked provisional.
+            Confirms inspector-approved lab certificates and active BSTI, BFSA, or FDA manufacturer licences. Unfiled records read provisional.
           </p>
         </div>
-        <div class="text-[11px] font-bold text-slate-500 dark:text-slate-400 pt-3 border-t border-slate-200 dark:border-slate-800">
-          Compliance Standing
+        <div class="text-[11px] font-bold text-slate-500 dark:text-slate-400 pt-3 border-t border-slate-100 dark:border-slate-800">
+          Compliance standing
         </div>
       </div>
 
-      <!-- Pillar 4 -->
-      <div class="p-5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 flex flex-col justify-between space-y-4">
+      <div class="p-5 rounded-xl bg-white dark:bg-slate-900/90 border border-ff-creamLine dark:border-slate-800 flex flex-col justify-between space-y-4">
         <div>
-          <div class="font-mono text-xs font-bold text-amber-800 dark:text-amber-400 uppercase tracking-wider">Weight: {{#if scoringConfig}}{{scoringConfig.recallWeight}}{{else}}10{{/if}}%</div>
+          <div class="font-mono text-xs font-bold text-amber-800 dark:text-amber-400">Weight: {{#if scoringConfig}}{{scoringConfig.recallWeight}}{{else}}10{{/if}}%</div>
           <h3 class="font-extrabold text-slate-900 dark:text-white text-sm mt-1">Recalls &amp; Incidents</h3>
           <p class="text-xs text-slate-600 dark:text-slate-300 mt-2 leading-relaxed">
-            Enforces a statutory 35-point quarantine cap on banned items and penalizes open safety reports and batch complaint clusters.
+            Caps banned items at 35/100 under statutory quarantine and deducts points for active batch safety reports.
           </p>
         </div>
-        <div class="text-[11px] font-bold text-slate-500 dark:text-slate-400 pt-3 border-t border-slate-200 dark:border-slate-800">
-          Quarantine &amp; Surveillance
+        <div class="text-[11px] font-bold text-slate-500 dark:text-slate-400 pt-3 border-t border-slate-100 dark:border-slate-800">
+          Quarantine surveillance
         </div>
       </div>
 
-      <!-- Pillar 5 -->
-      <div class="p-5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 flex flex-col justify-between space-y-4">
+      <div class="p-5 rounded-xl bg-white dark:bg-slate-900/90 border border-ff-creamLine dark:border-slate-800 flex flex-col justify-between space-y-4">
         <div>
-          <div class="font-mono text-xs font-bold text-indigo-800 dark:text-indigo-400 uppercase tracking-wider">Weight: {{#if scoringConfig}}{{scoringConfig.communityWeight}}{{else}}10{{/if}}%</div>
+          <div class="font-mono text-xs font-bold text-indigo-800 dark:text-indigo-400">Weight: {{#if scoringConfig}}{{scoringConfig.communityWeight}}{{else}}10{{/if}}%</div>
           <h3 class="font-extrabold text-slate-900 dark:text-white text-sm mt-1">Community Feedback</h3>
           <p class="text-xs text-slate-600 dark:text-slate-300 mt-2 leading-relaxed">
-            Computes credibility-weighted consumer rating averages across visible reviews, displaying a transparent provisional baseline when unreviewed.
+            Blends credibility-weighted buyer reviews with transparent baseline defaults whenever a product has few ratings yet.
           </p>
         </div>
-        <div class="text-[11px] font-bold text-slate-500 dark:text-slate-400 pt-3 border-t border-slate-200 dark:border-slate-800">
-          Credibility-Weighted Reviews
+        <div class="text-[11px] font-bold text-slate-500 dark:text-slate-400 pt-3 border-t border-slate-100 dark:border-slate-800">
+          Credibility-weighted reviews
         </div>
       </div>
     </div>
   </section>
 
-  <!-- SECTION 3: SYSTEM TRANSPARENCY METRICS (TABULAR DATA) -->
-  <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-    <div class="bg-white border border-slate-200 rounded-xl p-6 shadow-sm">
-      <div class="text-xs font-bold uppercase tracking-wider text-slate-500">Audited Foods</div>
-      <div class="text-4xl font-extrabold text-slate-950 mt-2 font-mono tracking-tight">{{stats.products}}</div>
-      <div class="text-xs text-slate-500 mt-1">Packaged products cataloged with full nutrition facts</div>
-    </div>
-
-    <div class="bg-white border border-slate-200 rounded-xl p-6 shadow-sm">
-      <div class="text-xs font-bold uppercase tracking-wider text-slate-500">Safety Documents</div>
-      <div class="text-4xl font-extrabold text-slate-950 mt-2 font-mono tracking-tight">{{stats.documents}}</div>
-      <div class="text-xs text-slate-500 mt-1">Lab reports, trade licences, and ISO certificates</div>
-    </div>
-
-    <div class="bg-white border border-slate-200 rounded-xl p-6 shadow-sm">
-      <div class="text-xs font-bold uppercase tracking-wider text-slate-500">Inspector Approvals</div>
-      <div class="text-4xl font-extrabold text-emerald-700 mt-2 font-mono tracking-tight">{{stats.approvedDocs}}</div>
-      <div class="text-xs text-slate-500 mt-1">Regulator-reviewed and audited compliance records</div>
-    </div>
-
-    <div class="bg-white border border-slate-200 rounded-xl p-6 shadow-sm">
-      <div class="text-xs font-bold uppercase tracking-wider text-slate-500">Traceability</div>
-      <div class="text-4xl font-extrabold text-slate-950 mt-2 font-mono tracking-tight">100%</div>
-      <div class="text-xs text-slate-500 mt-1">Deterministic calculations with zero sponsored results</div>
-    </div>
-  </section>
-
-  <!-- SECTION 4: FOOD CATALOG SPOTLIGHT (REAL DATABASE RECORDS) -->
-  <section data-regulatory-zone="catalog" data-bg="#fdfcf7" data-fg="#0b0b0c" data-acc="#059669" class="space-y-6">
+  <!-- SECTION 3: ASYMMETRIC FOOD CATALOG BENTO + MOST AUDITED RANKING -->
+  <section data-regulatory-zone="catalog" data-bg="#f2f4f0" data-fg="#0b0b0c" data-acc="#059669" class="space-y-8">
     <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-slate-200 dark:border-white/10 pb-4">
       <div>
-        <span class="text-xs font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-800">
-          Live Repository
+        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800">
+          Live grocery repository
         </span>
-        <h2 class="font-display font-bold text-3xl text-slate-950 dark:text-slate-100 tracking-tight mt-1">
-          Featured Food Products Audited
+        <h2 class="font-display font-extrabold text-3xl text-slate-950 dark:text-slate-100 tracking-tight mt-1.5">
+          Featured audited foods
         </h2>
         <p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
-          Real packaged foods with live Quality Scores, forensic ingredient inspectors, and personalized allergen compatibility.
+          Real supermarket products with explainable scores, ingredient alerts, and allergen checks.
         </p>
       </div>
-      <a href="/catalog" class="text-xs font-bold text-slate-900 dark:text-slate-100 hover:text-emerald-700 dark:hover:text-emerald-400 flex items-center gap-1 self-start sm:self-auto font-sans">
-        <span>View Full Catalog ({{stats.products}} items)</span>
-        <span class="link-diagonal-arrow font-mono" aria-hidden="true">↗</span>
+      <a href="/catalog" class="min-h-[44px] inline-flex items-center justify-center px-4 py-2 rounded-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-slate-100 hover:border-emerald-600 hover:text-emerald-700 dark:hover:text-emerald-400 transition-colors self-start sm:self-auto">
+        See all {{stats.products}} products
       </a>
     </div>
 
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-      {{#each featuredProducts}}
-        {{> _food_card this}}
-      {{/each}}
+    {{#if leadProduct}}
+      <div class="tl-bento-grid">
+        <!-- Lead Flagship Card -->
+        <article class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm flex flex-col justify-between gap-5">
+          <div class="space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold">
+                {{leadProduct.category}}
+              </span>
+              {{#if leadProduct.scoreMeter}}
+                <span class="tl-verdict-pill {{leadProduct.scoreMeter.tierClass}}">
+                  {{leadProduct.scoreMeter.label}}
+                </span>
+              {{/if}}
+            </div>
+
+            <div>
+              <div class="text-xs font-bold text-slate-500 dark:text-slate-400">{{leadProduct.brand}}</div>
+              <h3 class="font-display font-extrabold text-2xl sm:text-3xl text-slate-950 dark:text-white tracking-tight mt-1">
+                <a href="/catalog/product/{{leadProduct.id}}" class="hover:text-emerald-700 dark:hover:text-emerald-400 transition-colors">
+                  {{leadProduct.name}}
+                </a>
+              </h3>
+              {{#if leadProduct.description}}
+                <p class="text-sm text-slate-600 dark:text-slate-300 mt-2 leading-relaxed line-clamp-3">
+                  {{leadProduct.description}}
+                </p>
+              {{/if}}
+            </div>
+
+            {{#if leadProduct.scoreMeter}}
+              <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+                {{> _score_meter scoreMeter=leadProduct.scoreMeter}}
+              </div>
+            {{/if}}
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-100 dark:border-slate-800">
+            {{#if leadProduct.barcode}}
+              <span class="font-mono text-xs text-slate-500 dark:text-slate-400">
+                Barcode: <strong class="text-slate-800 dark:text-slate-200">{{leadProduct.barcode}}</strong>
+              </span>
+            {{else}}
+              <span class="text-xs text-slate-500 dark:text-slate-400">Verified catalog entry</span>
+            {{/if}}
+            <a href="/catalog/product/{{leadProduct.id}}" class="min-h-[44px] inline-flex items-center justify-center px-5 py-2 rounded-full bg-ff-forest hover:bg-emerald-900 text-white text-xs font-bold transition-colors">
+              Read full breakdown
+            </a>
+          </div>
+        </article>
+
+        <!-- Secondary Compact Stack (4 Cards) -->
+        <div class="flex flex-col gap-3">
+          {{#if secondaryProducts.length}}
+            {{#each secondaryProducts}}
+              <a href="/catalog/product/{{this.id}}" class="group flex-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-emerald-600 dark:hover:border-emerald-500 rounded-xl p-4 shadow-sm flex items-center justify-between gap-4 transition-colors">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                    <span>{{this.brand}}</span>
+                    <span>&middot;</span>
+                    <span>{{this.category}}</span>
+                  </div>
+                  <h4 class="font-bold text-sm sm:text-base text-slate-950 dark:text-white group-hover:text-emerald-700 dark:group-hover:text-emerald-400 truncate mt-0.5">
+                    {{this.name}}
+                  </h4>
+                </div>
+                <div class="flex flex-col items-end shrink-0 gap-1">
+                  <span class="font-mono font-black text-base text-slate-950 dark:text-white">
+                    {{this.qualityScore}}<span class="text-xs font-normal text-slate-400">/100</span>
+                  </span>
+                  {{#if this.scoreMeter}}
+                    <span class="tl-verdict-pill {{this.scoreMeter.tierClass}}">{{this.scoreMeter.label}}</span>
+                  {{/if}}
+                </div>
+              </a>
+            {{/each}}
+          {{else}}
+            {{#each featuredProducts}}
+              {{> _food_card this}}
+            {{/each}}
+          {{/if}}
+        </div>
+      </div>
+    {{else}}
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+        {{#each featuredProducts}}
+          {{> _food_card this}}
+        {{/each}}
+      </div>
+    {{/if}}
+
+    <!-- Numbered Top Audited Products Editorial Strip -->
+    {{#if topAuditedProducts.length}}
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 sm:p-8 shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-slate-800">
+          <div>
+            <h3 class="font-display font-extrabold text-xl sm:text-2xl text-slate-950 dark:text-white tracking-tight">
+              Highest-scored audited products
+            </h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Ranked strictly from highest to lowest 0&ndash;100 Food Quality Score across the active catalog.
+            </p>
+          </div>
+          <a href="/catalog?sort=score_desc" class="text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:underline shrink-0">
+            Full leaderboard
+          </a>
+        </div>
+        <div class="tl-numbered-list pt-2">
+          {{#each topAuditedProducts}}
+            <a href="/catalog/product/{{this.id}}" class="tl-numbered-item group hover:bg-slate-50/70 dark:hover:bg-slate-800/40 px-2 rounded-lg transition-colors">
+              <div class="min-w-0 flex-1">
+                <div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">{{this.brand}} &middot; {{this.category}}</div>
+                <div class="font-bold text-sm sm:text-base text-slate-950 dark:text-white group-hover:text-emerald-700 dark:group-hover:text-emerald-400 truncate mt-0.5">
+                  {{this.name}}
+                </div>
+                <div class="flex items-center gap-2 mt-1.5">
+                  <span class="font-mono text-xs font-bold text-slate-700 dark:text-slate-300">{{this.qualityScore}}/100</span>
+                  {{#if this.scoreMeter}}
+                    <span class="tl-verdict-pill {{this.scoreMeter.tierClass}}">{{this.scoreMeter.label}}</span>
+                  {{/if}}
+                </div>
+              </div>
+            </a>
+          {{/each}}
+        </div>
+      </div>
+    {{/if}}
+  </section>
+
+  <!-- CREAM EDITORIAL BAND: EXPLORE BY GROCERY AISLE -->
+  {{#if exploreCategories.length}}
+    <section class="tl-cream-band rounded-2xl p-6 sm:p-8 space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <h2 class="font-display font-extrabold text-2xl sm:text-3xl text-slate-950 dark:text-white tracking-tight">
+            Explore by grocery aisle
+          </h2>
+          <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1">
+            Jump straight into audited categories with custom rule sets and allergen filters.
+          </p>
+        </div>
+        <a href="/catalog" class="text-xs font-bold text-ff-forest dark:text-ff-lime hover:underline">
+          Open full catalog
+        </a>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        {{#each exploreCategories}}
+          <a href="/catalog?category={{urlEncode this.label}}" class="min-h-[44px] bg-white/90 dark:bg-slate-900/90 hover:bg-white dark:hover:bg-slate-800 border border-ff-creamLine dark:border-slate-700 hover:border-emerald-600 rounded-xl p-4 flex flex-col items-center text-center gap-2.5 transition-all shadow-sm">
+            <img src="{{this.iconPath}}" alt="{{this.label}}" class="w-10 h-10 object-contain" />
+            <span class="text-xs font-bold text-slate-900 dark:text-slate-100">{{this.label}}</span>
+          </a>
+        {{/each}}
+      </div>
+    </section>
+  {{/if}}
+
+  <!-- DARK FOREST PANEL: INTERACTIVE CONSUMER & SAFETY TOOLS -->
+  <section class="tl-forest-panel rounded-2xl p-6 sm:p-10 shadow-md space-y-6">
+    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <div class="space-y-1.5">
+        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-ff-lime text-ff-forestDark">
+          Interactive safety toolkit
+        </span>
+        <h2 class="font-display font-extrabold text-2xl sm:text-3xl text-white tracking-tight">
+          Tools that do the label checking for you
+        </h2>
+        <p class="text-xs sm:text-sm text-emerald-100/90 max-w-2xl">
+          Scan packaging photos, match meals to your allergy profile, plan balanced grocery diets, or audit manufacturer certificates in seconds.
+        </p>
+      </div>
+    </div>
+
+    <div class="tl-tools-grid">
+      <a href="/catalog/scan" class="min-h-[44px] rounded-xl bg-ff-forestCard/90 hover:bg-emerald-900 border border-white/15 hover:border-ff-lime p-4 flex flex-col justify-between gap-3 transition-colors">
+        <span class="w-8 h-8 rounded-lg bg-ff-lime/15 text-ff-lime flex items-center justify-center font-mono text-xs font-black">01</span>
+        <div>
+          <div class="font-bold text-sm text-white">Barcode &amp; OCR Scanner</div>
+          <div class="text-[11px] text-emerald-100/80 mt-1">Read labels or scan barcodes straight to a score card.</div>
+        </div>
+      </a>
+
+      <a href="/personal/compatibility" class="min-h-[44px] rounded-xl bg-ff-forestCard/90 hover:bg-emerald-900 border border-white/15 hover:border-ff-lime p-4 flex flex-col justify-between gap-3 transition-colors">
+        <span class="w-8 h-8 rounded-lg bg-ff-lime/15 text-ff-lime flex items-center justify-center font-mono text-xs font-black">02</span>
+        <div>
+          <div class="font-bold text-sm text-white">Allergy Fit Checker</div>
+          <div class="text-[11px] text-emerald-100/80 mt-1">Screen ingredients against your Big-9 allergen rules.</div>
+        </div>
+      </a>
+
+      <a href="/diet/plans" class="min-h-[44px] rounded-xl bg-ff-forestCard/90 hover:bg-emerald-900 border border-white/15 hover:border-ff-lime p-4 flex flex-col justify-between gap-3 transition-colors">
+        <span class="w-8 h-8 rounded-lg bg-ff-lime/15 text-ff-lime flex items-center justify-center font-mono text-xs font-black">03</span>
+        <div>
+          <div class="font-bold text-sm text-white">Diet &amp; Macro Planner</div>
+          <div class="text-[11px] text-emerald-100/80 mt-1">Build weekly grocery plans with adherence tracking.</div>
+        </div>
+      </a>
+
+      <a href="/catalog/compare" class="min-h-[44px] rounded-xl bg-ff-forestCard/90 hover:bg-emerald-900 border border-white/15 hover:border-ff-lime p-4 flex flex-col justify-between gap-3 transition-colors">
+        <span class="w-8 h-8 rounded-lg bg-ff-lime/15 text-ff-lime flex items-center justify-center font-mono text-xs font-black">04</span>
+        <div>
+          <div class="font-bold text-sm text-white">Side-by-Side Compare</div>
+          <div class="text-[11px] text-emerald-100/80 mt-1">Stack two products head-to-head on sugar, salt, and scores.</div>
+        </div>
+      </a>
+
+      <a href="/safety/licence/verify" class="min-h-[44px] rounded-xl bg-ff-forestCard/90 hover:bg-emerald-900 border border-white/15 hover:border-ff-lime p-4 flex flex-col justify-between gap-3 transition-colors">
+        <span class="w-8 h-8 rounded-lg bg-ff-lime/15 text-ff-lime flex items-center justify-center font-mono text-xs font-black">05</span>
+        <div>
+          <div class="font-bold text-sm text-white">Licence Registry Lookup</div>
+          <div class="text-[11px] text-emerald-100/80 mt-1">Verify BSTI, BFSA, and FDA accreditation numbers live.</div>
+        </div>
+      </a>
+
+      <a href="/personal/watchlist" class="min-h-[44px] rounded-xl bg-ff-forestCard/90 hover:bg-emerald-900 border border-white/15 hover:border-ff-lime p-4 flex flex-col justify-between gap-3 transition-colors">
+        <span class="w-8 h-8 rounded-lg bg-ff-lime/15 text-ff-lime flex items-center justify-center font-mono text-xs font-black">06</span>
+        <div>
+          <div class="font-bold text-sm text-white">Recall Watchlist</div>
+          <div class="text-[11px] text-emerald-100/80 mt-1">Follow staple products and get notified on batch alerts.</div>
+        </div>
+      </a>
     </div>
   </section>
 
-  <!-- SECTION 5: INTERACTIVE GOVERNMENT LICENCE VERIFIER (BSTI, BFSA, FDA) -->
-  <section data-regulatory-zone="standards" data-bg="#f8fafc" data-fg="#0f172a" data-acc="#1d4ed8" class="bg-white dark:bg-[#141413] rounded-2xl p-8 sm:p-12 border-2 border-slate-900 dark:border-white/20 shadow-[0_8px_30px_rgb(0,0,0,0.04)] space-y-6">
+  <!-- SECTION 4: INTERACTIVE GOVERNMENT LICENCE VERIFIER (BSTI, BFSA, FDA) -->
+  <section data-regulatory-zone="standards" data-bg="#f8fafc" data-fg="#0f172a" data-acc="#1d4ed8" class="bg-white dark:bg-slate-900 rounded-2xl p-6 sm:p-10 border-2 border-slate-900 dark:border-slate-700 shadow-sm space-y-6">
     <div class="max-w-3xl mx-auto text-center space-y-3">
-      <span class="inline-flex items-center px-3 py-1 rounded text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
-        National Food Standards Registry
-      </span>
-      <h2 class="font-display font-bold text-3xl sm:text-4xl text-slate-950 dark:text-slate-100 tracking-tight">
+      <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
         Verify Manufacturer Accreditation Live
+      </span>
+      <h2 class="font-display font-extrabold text-3xl sm:text-4xl text-slate-950 dark:text-white tracking-tight">
+        Check a manufacturer licence live
       </h2>
-      <p class="text-slate-600 text-sm max-w-xl mx-auto leading-relaxed">
-        Verify the legal registration standing, accreditation status, and expiration dates of food manufacturers against national and international food standards bodies (BSTI, BFSA, FDA).
+      <p class="text-slate-600 dark:text-slate-300 text-sm max-w-xl mx-auto leading-relaxed">
+        Verify accreditation status, legal standing, and expiry dates for food makers across BSTI, BFSA, and FDA registries.
       </p>
     </div>
 
-    <!-- Live Licence Verification Input -->
     <form action="/safety/licence/verify" method="GET" class="flex flex-col sm:flex-row gap-2 max-w-xl mx-auto">
       <input
         type="text"
         name="licenceNumber"
         required
         placeholder="Enter licence number (e.g. BSTI-FOOD-2024-001)"
-        class="flex-grow px-4 py-3 rounded-lg bg-slate-50 text-slate-900 border border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-900 font-mono text-sm placeholder-slate-400 font-medium"
+        class="flex-grow px-4 py-3 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-ff-forest font-mono text-sm placeholder-slate-400 font-medium"
       />
       <button
         type="submit"
-        class="px-6 py-3 bg-slate-950 hover:bg-slate-800 text-white font-bold text-xs uppercase tracking-wider rounded-lg transition-colors whitespace-nowrap shadow-sm"
+        class="min-h-[44px] px-6 py-3 bg-ff-forest hover:bg-emerald-900 text-white font-bold text-xs rounded-xl transition-colors whitespace-nowrap shadow-sm"
       >
-        Verify Credential
+        Verify credential
       </button>
     </form>
 
-    <!-- Quick Sample Demo Tests -->
     <div class="max-w-xl mx-auto">
       {{> _sample_licence_chips}}
     </div>
   </section>
 
-  <!-- SECTION 6: THREE STAKEHOLDER WORKFLOWS -->
+  <!-- SECTION 5: THREE STAKEHOLDER WORKFLOWS -->
   <section class="space-y-6">
-    <div class="border-b border-slate-200 pb-4">
-      <span class="text-xs font-bold uppercase tracking-wider text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-        User Ecosystem
+    <div class="border-b border-slate-200 dark:border-slate-800 pb-4">
+      <span class="inline-flex items-center text-xs font-bold text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-2.5 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800">
+        Built for transparency
       </span>
-      <h2 class="font-display font-bold text-3xl text-slate-950 dark:text-slate-100 tracking-tight mt-1">
-        Built for the Entire Food Supply Chain
+      <h2 class="font-display font-extrabold text-3xl text-slate-950 dark:text-white tracking-tight mt-1.5">
+        One ledger for households, brands, and inspectors
       </h2>
-      <p class="text-sm text-slate-600 mt-1">
-        TrueLabel connects consumers, compliant brands, and certified inspectors on a single verifiable platform.
+      <p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
+        Everyone inspects the exact same rule base, lab documents, and recall notices.
       </p>
     </div>
 
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
-      <!-- Workflow 1: Consumers -->
-      <div class="bg-white border border-slate-200 rounded-xl p-6 shadow-sm flex flex-col justify-between space-y-6">
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 shadow-sm flex flex-col justify-between space-y-6">
         <div class="space-y-3">
-          <span class="inline-flex px-2.5 py-0.5 rounded text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
-            Consumers & Households
+          <span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+            Consumers &amp; households
           </span>
-          <h3 class="font-extrabold text-slate-950 text-lg">Safe Food Discovery</h3>
-          <p class="text-xs text-slate-600 leading-relaxed">
-            Search packaged foods by barcode or brand, inspect authentic nutrition panels, set up automated Big-9 allergen warnings, and compare items side-by-side to make confident buying choices.
+          <h3 class="font-extrabold text-slate-950 dark:text-white text-lg">Safe grocery shopping</h3>
+          <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+            Scan labels, check Big-9 allergen conflicts against your family profile, and compare everyday staples side-by-side before checkout.
           </p>
         </div>
-        <div class="pt-4 border-t border-slate-100">
-          <a href="/catalog" class="text-xs font-semibold text-slate-900 hover:text-emerald-700 underline font-sans">
+        <div class="pt-4 border-t border-slate-100 dark:border-slate-800">
+          <a href="/catalog" class="text-xs font-bold text-ff-forest dark:text-ff-lime hover:underline font-sans">
             Explore consumer catalog
           </a>
         </div>
       </div>
 
-      <!-- Workflow 2: Manufacturers -->
-      <div class="bg-white border border-slate-200 rounded-xl p-6 shadow-sm flex flex-col justify-between space-y-6">
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 shadow-sm flex flex-col justify-between space-y-6">
         <div class="space-y-3">
-          <span class="inline-flex px-2.5 py-0.5 rounded text-xs font-semibold bg-blue-50 text-blue-800 border border-blue-200">
-            Food Manufacturers
+          <span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+            Food manufacturers
           </span>
-          <h3 class="font-extrabold text-slate-950 text-lg">Compliance Accreditation</h3>
-          <p class="text-xs text-slate-600 leading-relaxed">
-            Maintain accurate product listings, upload accredited lab analysis reports, link valid BSTI/BFSA/FDA trade licences, and earn verified trust seals to differentiate clean formulations.
+          <h3 class="font-extrabold text-slate-950 dark:text-white text-lg">Verified compliance</h3>
+          <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+            Keep ingredient disclosures accurate, attach accredited lab reports and valid licences, and earn transparent trust signals on clean products.
           </p>
         </div>
-        <div class="pt-4 border-t border-slate-100">
-          <a href="/safety/documents/upload" class="text-xs font-semibold text-blue-700 hover:underline font-sans">
+        <div class="pt-4 border-t border-slate-100 dark:border-slate-800">
+          <a href="/safety/documents/upload" class="text-xs font-bold text-blue-700 dark:text-blue-400 hover:underline font-sans">
             Submit safety certificates
           </a>
         </div>
       </div>
 
-      <!-- Workflow 3: Inspectors -->
-      <div class="bg-white border border-slate-200 rounded-xl p-6 shadow-sm flex flex-col justify-between space-y-6">
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 shadow-sm flex flex-col justify-between space-y-6">
         <div class="space-y-3">
-          <span class="inline-flex px-2.5 py-0.5 rounded text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">
-            Safety Inspectors
+          <span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+            Safety inspectors
           </span>
-          <h3 class="font-extrabold text-slate-950 text-lg">Regulatory Audit Bench</h3>
-          <p class="text-xs text-slate-600 leading-relaxed">
-            Audit submitted compliance documents, review lab accreditations, record formal approval/rejection decisions with mandatory audit reasons, and issue batch contamination recalls.
+          <h3 class="font-extrabold text-slate-950 dark:text-white text-lg">Regulatory audit bench</h3>
+          <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+            Review submitted compliance certificates, record formal approval or rejection decisions with audit reasons, and enforce batch recalls.
           </p>
         </div>
-        <div class="pt-4 border-t border-slate-100">
-          <a href="/safety/documents" class="text-xs font-semibold text-amber-800 hover:underline font-sans">
+        <div class="pt-4 border-t border-slate-100 dark:border-slate-800">
+          <a href="/safety/documents" class="text-xs font-bold text-amber-800 dark:text-amber-400 hover:underline font-sans">
             Inspect safety documents
           </a>
         </div>

@@ -160,12 +160,12 @@
       <section class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3">
         <div class="border-b border-slate-100 dark:border-slate-800 pb-3">
           <h3 class="text-sm font-bold text-slate-950 dark:text-white">Declared dietary tag cross-check</h3>
-          <p class="text-xs text-slate-500 dark:text-slate-400">Verifies manufacturer label tags against listed ingredients and carbohydrate thresholds.</p>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Checks whether front-of-pack claims actually hold up against the listed ingredients and nutrition values.</p>
         </div>
         {{#if report.tagAudits.length}}
           <div class="space-y-2.5">
             {{#each report.tagAudits}}
-              <div class="p-3 rounded-lg border text-xs {{#if this.consistent}}bg-emerald-50/40 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800{{else}}bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-800{{/if}}">
+              <div class="tl-severity-card p-3 rounded-lg border text-xs {{#if this.consistent}}border-l-emerald-600 bg-emerald-50/40 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800{{else}}border-l-rose-600 bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-800{{/if}}">
                 <div class="flex items-center justify-between gap-2">
                   <span class="font-bold text-slate-900 dark:text-white">Claim: {{this.tag}}</span>
                   <span class="px-2 py-0.5 rounded text-[11px] font-semibold {{#if this.consistent}}bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300{{else}}bg-rose-600 text-white{{/if}}">
@@ -185,12 +185,12 @@
       <section class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3">
         <div class="border-b border-slate-100 dark:border-slate-800 pb-3">
           <h3 class="text-sm font-bold text-slate-950 dark:text-white">Ingredient rule &amp; unknown ingredient screening</h3>
-          <p class="text-xs text-slate-500 dark:text-slate-400">Unrecognized or ambiguous ingredients are flagged explicitly and never treated as verified safe.</p>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Flags unrecognized or questionable additives directly instead of assuming safety.</p>
         </div>
         {{#if report.ingredientFlags.length}}
           <div class="space-y-2.5">
             {{#each report.ingredientFlags}}
-              <div class="p-3 rounded-lg border text-xs {{#if (eq this.severity 'critical')}}bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-800{{else}}bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800{{/if}}">
+              <div class="tl-severity-card p-3 rounded-lg border text-xs {{#if (eq this.severity 'critical')}}border-l-rose-600 bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-800{{else}}border-l-amber-500 bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800{{/if}}">
                 <div class="flex items-center justify-between gap-2">
                   <span class="font-bold text-slate-900 dark:text-white">{{this.ingredientName}}</span>
                   <span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200">
@@ -202,7 +202,7 @@
             {{/each}}
           </div>
         {{else}}
-          <div class="p-3.5 rounded-lg bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-900 dark:text-emerald-200">
+          <div class="tl-severity-card border-l-emerald-600 p-3.5 rounded-lg bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-900 dark:text-emerald-200">
             All declared ingredients matched the administrative rule base with no unknown or flagged items.
           </div>
         {{/if}}

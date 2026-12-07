@@ -263,6 +263,11 @@
         {{else}}
           <span class="text-[11px] text-slate-400 mt-0.5">Rule-based quality score</span>
         {{/if}}
+        {{#if scoreMeter}}
+          <div class="w-full mt-3 pt-3 border-t border-slate-200 dark:border-slate-700 text-left">
+            {{> _score_meter scoreMeter=scoreMeter}}
+          </div>
+        {{/if}}
       </div>
 
       {{#if product.barcode}}
@@ -662,31 +667,31 @@
   {{/if}}
 
   <!-- Feature F11 & F13: Community Reviews Summary & Safety Reporting -->
-  <section class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-5">
-    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-4">
-      <div class="space-y-1">
+  <section class="bg-white dark:bg-[#0f1d17] border border-[#E0DCCB] dark:border-emerald-950/80 rounded-2xl p-6 space-y-5 shadow-[0_2px_10px_rgba(14,59,46,0.03)]">
+    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-[#EFECE0] dark:border-emerald-950/70 pb-4">
+      <div class="space-y-1 min-w-0 max-w-xl">
         <h2 class="text-base font-bold text-slate-950 dark:text-white">Consumer reviews and safety reports</h2>
         <p class="text-xs text-slate-500 dark:text-slate-400">
           Credibility-weighted ratings from verified accounts (informing the Community component of the Food Quality Score) and private safety reporting.
         </p>
       </div>
-      <div class="flex flex-wrap items-center gap-2.5">
+      <div class="flex flex-wrap sm:flex-nowrap items-center gap-2.5 shrink-0">
         <a
           href="/community/products/{{product.id}}/reviews"
-          class="min-h-[44px] inline-flex items-center px-4 py-2 bg-slate-900 dark:bg-slate-100 dark:text-slate-900 hover:bg-slate-800 text-white rounded-lg font-semibold text-xs transition-colors"
+          class="min-h-[44px] inline-flex items-center justify-center px-4 py-2 bg-ff-forest hover:bg-emerald-900 dark:bg-emerald-700 dark:hover:bg-emerald-600 text-white rounded-xl font-semibold text-xs whitespace-nowrap transition-colors shadow-sm"
         >
           {{#if reviewSummary.reviewCount}}Read all {{reviewSummary.reviewCount}} reviews{{else}}Write the first review{{/if}}
         </a>
         <a
           href="/community/feed?productId={{product.id}}"
-          class="min-h-[44px] inline-flex items-center px-4 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 rounded-lg font-semibold text-xs transition-colors"
+          class="min-h-[44px] inline-flex items-center justify-center px-4 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 rounded-xl font-semibold text-xs whitespace-nowrap transition-colors"
         >
           Community Q&amp;A
         </a>
         {{#if (eq user.role 'consumer')}}
           <a
             href="/community/products/{{product.id}}/report"
-            class="min-h-[44px] inline-flex items-center px-4 py-2 border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 text-rose-800 dark:text-rose-300 rounded-lg font-semibold text-xs transition-colors"
+            class="min-h-[44px] inline-flex items-center justify-center px-4 py-2 border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 text-rose-800 dark:text-rose-300 rounded-xl font-semibold text-xs whitespace-nowrap transition-colors"
           >
             Report a product issue
           </a>
