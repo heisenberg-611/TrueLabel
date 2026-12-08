@@ -126,14 +126,14 @@
       var tbl = tables[t];
       for (var d = 0; d < 10; d++) {
         var dist = patternDistance(runs, offset, tbl.runs[d], 7);
-        if (dist.avgErr < bestErr && dist.maxErr <= 0.165165) {
+        if (dist.avgErr < bestErr && dist.maxErr <= 0.165) {
           bestErr = dist.avgErr;
           bestDigit = d;
           bestParity = tbl.parity;
         }
       }
     }
-    if (bestDigit === -1 || bestErr > 0.3636) return null;
+    if (bestDigit === -1 || bestErr > 0.36) return null;
     return { digit: bestDigit, parity: bestParity, err: bestErr };
   }
 
@@ -264,12 +264,12 @@
     var bestErr = 99;
     for (var s = 0; s <= 105; s++) {
       var dist = patternDistance(runs, offset, CODE128_RUNS[s], 11);
-      if (dist.avgErr < bestErr && dist.maxErr <= 0.1414) {
+      if (dist.avgErr < bestErr && dist.maxErr <= 0.14) {
         bestErr = dist.avgErr;
         bestSym = s;
       }
     }
-    return bestErr <= 0.3232 ? bestSym : -1;
+    return bestErr <= 0.32 ? bestSym : -1;
   }
 
   function decodeCode128Runs(runs, barFlags, startOffset) {
@@ -278,9 +278,9 @@
     var dB = patternDistance(runs, startOffset, CODE128_RUNS[104], 11);
     var dC = patternDistance(runs, startOffset, CODE128_RUNS[105], 11);
     var startSym = -1;
-    if (dB.avgErr <= 0.33 && dB.maxErr <= 0.1313 && dB.avgErr <= dC.avgErr) {
+    if (dB.avgErr <= 0.33 && dB.maxErr <= 0.13 && dB.avgErr <= dC.avgErr) {
       startSym = 104;
-    } else if (dC.avgErr <= 0.33 && dC.maxErr <= 0.1313) {
+    } else if (dC.avgErr <= 0.33 && dC.maxErr <= 0.13) {
       startSym = 105;
     }
     if (startSym === -1) return null;
@@ -288,7 +288,6 @@
     var startModWidth = (startSym === 104 ? dB.total : dC.total) / 11;
     var pos = startOffset + 6;
     var syms = [];
-    var runningChecksum = startSym;
     var foundStop = false;
 
     while (pos + 7 <= runs.length && syms.length < 40) {
@@ -296,8 +295,8 @@
       var stopModWidth = dStop.total / 13;
       if (
         syms.length >= 2 &&
-        dStop.avgErr <= 0.3228 &&
-        dStop.maxErr <= 0.1412 &&
+        dStop.avgErr <= 0.32 &&
+        dStop.maxErr <= 0.14 &&
         stopModWidth > startModWidth * 0.45 &&
         stopModWidth < startModWidth * 2.1 &&
         hasQuietZones(runs, barFlags, startOffset, pos + 6, startModWidth)
@@ -316,7 +315,6 @@
       var sym = matchCode128Symbol(runs, pos);
       if (sym === -1) break;
       syms.push(sym);
-      runningChecksum += sym * syms.length;
       pos += 6;
     }
 
@@ -374,7 +372,7 @@
     return { runs: runs, barFlags: barFlags };
   }
 
-  function computeLocalThresholds(lumRow, len) {
+  function computeLocalThresholds(lumRow, len, localWeight) {
     var minL = 255;
     var maxL = 0;
     var prefix = new Float32Array(len + 1);
@@ -384,9 +382,11 @@
       if (v > maxL) maxL = v;
       prefix[i + 1] = prefix[i] + v;
     }
-    if (maxL - minL < 22) return null;
+    if (maxL - minL < 18) return null;
 
     var globalMid = (minL + maxL) * 0.5;
+    var lw = typeof localWeight === 'number' ? localWeight : 0.65;
+    var gw = 1 - lw;
     var halfWin = Math.max(16, Math.floor(len / 14));
     var thresholds = new Float32Array(len);
     for (var x = 0; x < len; x++) {
@@ -395,15 +395,12 @@
       var b = x + halfWin + 1;
       if (b > len) b = len;
       var localMean = (prefix[b] - prefix[a]) / (b - a);
-      thresholds[x] = localMean * 0.65 + globalMid * 0.35;
+      thresholds[x] = localMean * lw + globalMid * gw;
     }
     return thresholds;
   }
 
-  function scanRowArray(lumRow, len) {
-    var thresholds = computeLocalThresholds(lumRow, len);
-    if (!thresholds) return null;
-
+  function tryDecodeWithThresholds(lumRow, len, thresholds) {
     for (var pass = 0; pass < 2; pass++) {
       var invert = pass === 1;
       var encoded = extractRunsFromThresholdedRow(lumRow, len, thresholds, invert);
@@ -433,6 +430,21 @@
         if (revEan) return revEan;
       }
     }
+    return null;
+  }
+
+  function scanRowArray(lumRow, len) {
+    var primaryThresholds = computeLocalThresholds(lumRow, len, 0.65);
+    if (!primaryThresholds) return null;
+
+    var hit = tryDecodeWithThresholds(lumRow, len, primaryThresholds);
+    if (hit) return hit;
+
+    // Fallback for uneven lighting / curved package shadows & glare
+    var shadowThresholds = computeLocalThresholds(lumRow, len, 0.86);
+    if (shadowThresholds) {
+      return tryDecodeWithThresholds(lumRow, len, shadowThresholds);
+    }
 
     return null;
   }
@@ -443,6 +455,35 @@
     var g = data[idx + 1] * alpha + 255 * (1 - alpha);
     var b = data[idx + 2] * alpha + 255 * (1 - alpha);
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  }
+
+  function fillSmoothedHorizontalRow(data, w, h, y, lumOut) {
+    var yPrev = y > 0 ? y - 1 : y;
+    var yNext = y + 1 < h ? y + 1 : y;
+    var base0 = yPrev * w * 4;
+    var base1 = y * w * 4;
+    var base2 = yNext * w * 4;
+    for (var x = 0; x < w; x++) {
+      var off = x * 4;
+      lumOut[x] =
+        (pixelLumWhiteBg(data, base0 + off) +
+          pixelLumWhiteBg(data, base1 + off) +
+          pixelLumWhiteBg(data, base2 + off)) /
+        3;
+    }
+  }
+
+  function fillSmoothedVerticalCol(data, w, h, colX, lumOut) {
+    var xPrev = colX > 0 ? colX - 1 : colX;
+    var xNext = colX + 1 < w ? colX + 1 : colX;
+    for (var yy = 0; yy < h; yy++) {
+      var rowBase = yy * w * 4;
+      lumOut[yy] =
+        (pixelLumWhiteBg(data, rowBase + xPrev * 4) +
+          pixelLumWhiteBg(data, rowBase + colX * 4) +
+          pixelLumWhiteBg(data, rowBase + xNext * 4)) /
+        3;
+    }
   }
 
   /**
@@ -458,19 +499,16 @@
     var h = imageData.height;
     var checkVertical = !options || options.checkVertical !== false;
 
-    // 1. HorizontalHorizontal scanlines across 6%..94% height
-    var rowCount = Math.min(3535, h);
+    // 1. Horizontal 3-row smoothed scanlines across 6%..94% height
+    var rowCount = Math.min(35, h);
     var lumH = new Float32Array(w);
     var votes = Object.create(null);
     var hitMap = Object.create(null);
 
     for (var s = 0; s < rowCount; s++) {
-      var frac = 0.0606 + (0.8888 * s) / Math.max(1, rowCount - 1);
+      var frac = 0.06 + (0.88 * s) / Math.max(1, rowCount - 1);
       var y = Math.min(h - 1, Math.max(0, Math.floor(h * frac)));
-      var rowBase = y * w * 4;
-      for (var x = 0; x < w; x++) {
-        lumH[x] = pixelLumWhiteBg(data, rowBase + x * 4);
-      }
+      fillSmoothedHorizontalRow(data, w, h, y, lumH);
       var hit = scanRowArray(lumH, w);
       if (hit) {
         votes[hit.barcode] = (votes[hit.barcode] || 0) + 1;
@@ -490,8 +528,7 @@
     }
 
     // 2. Slight-tilt diagonal scanlines around center bands for hand-held photos
-    // 2. Slight-tilt diagonal scanlines around center bands for hand-held photos
-    var tiltOffsets = [-0.08, 0.08];
+    var tiltOffsets = [-0.16, -0.08, 0.08, 0.16];
     var centerFracs = [0.35, 0.5, 0.65];
     for (var cf = 0; cf < centerFracs.length; cf++) {
       for (var to = 0; to < tiltOffsets.length; to++) {
@@ -509,14 +546,12 @@
 
     // 3. Vertical orientation (90 degrees rotated, e.g. side of bottle/package)
     if (checkVertical) {
-      var colCount = Math.min(2121, w);
+      var colCount = Math.min(21, w);
       var lumV = new Float32Array(h);
       for (var c = 0; c < colCount; c++) {
-        var xFrac = 0.0808 + (0.8484 * c) / Math.max(1, colCount - 1);
+        var xFrac = 0.08 + (0.84 * c) / Math.max(1, colCount - 1);
         var colX = Math.min(w - 1, Math.max(0, Math.floor(w * xFrac)));
-        for (var yy = 0; yy < h; yy++) {
-          lumV[yy] = pixelLumWhiteBg(data, (yy * w + colX) * 4);
-        }
+        fillSmoothedVerticalCol(data, w, h, colX, lumV);
         var vHit = scanRowArray(lumV, h);
         if (vHit) return vHit;
       }

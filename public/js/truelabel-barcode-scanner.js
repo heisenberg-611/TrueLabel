@@ -4,7 +4,7 @@
  *  1) Zero-dependency local 1D scanline decoder (TrueLabelBarcodeDecoder: EAN-13/UPC-A/EAN-8/Code-128)
  *  2) Browser-native BarcodeDetector when available
  *  3) Tesseract.js OCR printed-digit fallback (cropped digit band + full frame)
- * Validates GS1 check digits and queries /catalog/api/barcode/:code.
+ * Locks and persists each completed scan so results remain visible without overwriting.
  */
 (function () {
   'use strict';
@@ -12,6 +12,7 @@
   var TESSERACT_CDN =
     'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
   var RECENT_SCANS_KEY = 'truelabel_recent_scans_v1';
+  var ACTIVE_SCAN_KEY = 'truelabel_active_scan_v1';
   var OCR_LOOP_INTERVAL_MS = 950;
   var BARCODE_LOOP_INTERVAL_MS = 180;
   var COOLDOWN_MS = 3000;
@@ -21,6 +22,7 @@
     statusText: document.getElementById('scanner-status-text'),
     engineMode: document.getElementById('scanner-engine-mode'),
     cameraSelect: document.getElementById('scanner-camera-select'),
+    chamber: document.getElementById('scanner-chamber'),
     video: document.getElementById('scanner-video'),
     uploadPreview: document.getElementById('scanner-upload-preview'),
     standby: document.getElementById('scanner-standby'),
@@ -30,6 +32,7 @@
     liveHudDot: document.getElementById('scanner-live-hud-dot'),
     liveHudText: document.getElementById('scanner-live-hud-text'),
     startBtn: document.getElementById('scanner-start-btn'),
+    rescanBtn: document.getElementById('scanner-rescan-btn'),
     captureBtn: document.getElementById('scanner-capture-btn'),
     torchBtn: document.getElementById('scanner-torch-btn'),
     stopBtn: document.getElementById('scanner-stop-btn'),
@@ -46,6 +49,7 @@
     manualForm: document.getElementById('scanner-manual-form'),
     barcodeInput: document.getElementById('scanner-barcode-input'),
     autoRedirect: document.getElementById('scanner-auto-redirect'),
+    resultPanel: document.getElementById('scanner-result-panel'),
     resultEmpty: document.getElementById('scanner-result-empty'),
     resultLoading: document.getElementById('scanner-result-loading'),
     resultContent: document.getElementById('scanner-result-content'),
@@ -59,6 +63,9 @@
   var state = {
     stream: null,
     isScanning: false,
+    scanLocked: false,
+    lastSource: '',
+    frameTick: 0,
     torchOn: false,
     ocrWorker: null,
     ocrLoadingPromise: null,
@@ -70,6 +77,7 @@
     lastLookupCode: '',
     lastLookupAt: 0,
     redirectTimer: null,
+    currentEngineLabel: '',
   };
 
   function getEngineMode() {
@@ -84,7 +92,7 @@
     return getEngineMode() !== 'barcode';
   }
 
-  // --- Pure Barcode Extraction & GS1 Validation (mirrors BarcodeOcrParser) ---
+  // --- Pure Barcode Extraction & GS1 Validation ---
 
   function normalizeBarcode(raw) {
     if (!raw || typeof raw !== 'string') return '';
@@ -171,6 +179,7 @@
     if (els.statusDot) {
       var colorClass = 'bg-slate-400';
       if (tone === 'active') colorClass = 'bg-emerald-500 animate-pulse';
+      else if (tone === 'locked') colorClass = 'bg-emerald-600';
       else if (tone === 'busy') colorClass = 'bg-amber-500 animate-pulse';
       else if (tone === 'error') colorClass = 'bg-rose-500';
       els.statusDot.className = 'w-2.5 h-2.5 rounded-full ' + colorClass;
@@ -184,33 +193,46 @@
     return 'Barcode + OCR scan';
   }
 
-  function setReticleState(mode, hudLabel) {
+  function setReticleState(mode, hudLabel, hintText) {
     if (!els.reticleBox) return;
     els.reticleBox.classList.remove('is-scanning', 'is-locked', 'is-ocr-pulse');
 
     if (mode === 'scanning') {
       els.reticleBox.classList.add('is-scanning');
-      if (els.liveHudDot) els.liveHudDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-ping';
-      if (els.liveHudText) els.liveHudText.textContent = hudLabel || activeScanHudLabel();
-      if (els.reticleHint) els.reticleHint.textContent = 'Align barcode bars and digits inside the frame';
+      if (els.liveHudDot) {
+        els.liveHudDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-ping';
+      }
+      if (els.liveHudText) {
+        els.liveHudText.textContent = hudLabel || activeScanHudLabel();
+      }
+      if (els.reticleHint) {
+        els.reticleHint.textContent =
+          hintText || 'Hold barcode steady inside the frame';
+      }
     } else if (mode === 'locked') {
       els.reticleBox.classList.add('is-locked');
-      if (els.liveHudDot) els.liveHudDot.className = 'w-2 h-2 rounded-full bg-emerald-400';
-      if (els.liveHudText) els.liveHudText.textContent = hudLabel || 'Barcode locked';
-      if (els.reticleHint) els.reticleHint.textContent = hudLabel || 'Barcode captured';
-      window.setTimeout(function () {
-        if (state.isScanning && els.reticleBox) {
-          setReticleState('scanning', activeScanHudLabel());
-        }
-      }, 1400);
+      if (els.liveHudDot) {
+        els.liveHudDot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+      }
+      if (els.liveHudText) {
+        els.liveHudText.textContent = hudLabel || 'Scan locked';
+      }
+      if (els.reticleHint) {
+        els.reticleHint.textContent =
+          hintText || 'Result held. Click "Scan next barcode" for another item.';
+      }
     } else {
-      if (els.liveHudDot) els.liveHudDot.className = 'w-2 h-2 rounded-full bg-slate-400';
-      if (els.liveHudText) els.liveHudText.textContent = hudLabel || 'Standby';
+      if (els.liveHudDot) {
+        els.liveHudDot.className = 'w-2 h-2 rounded-full bg-slate-400';
+      }
+      if (els.liveHudText) {
+        els.liveHudText.textContent = hudLabel || 'Standby';
+      }
     }
   }
 
   function pulseOcrReticle() {
-    if (!els.reticleBox) return;
+    if (!els.reticleBox || state.scanLocked) return;
     els.reticleBox.classList.remove('is-ocr-pulse');
     void els.reticleBox.offsetWidth;
     els.reticleBox.classList.add('is-ocr-pulse');
@@ -227,7 +249,62 @@
     els.cameraAlert.classList.remove('hidden');
   }
 
+  function updateTorchButtonUi() {
+    if (!els.torchBtn) return;
+    var span = els.torchBtn.querySelector('span');
+    if (span) span.textContent = state.torchOn ? 'Torch on' : 'Torch';
+    if (state.torchOn) {
+      els.torchBtn.classList.add(
+        'border-amber-500',
+        'bg-amber-50',
+        'dark:bg-amber-950/50',
+        'text-amber-800',
+        'dark:text-amber-200',
+      );
+    } else {
+      els.torchBtn.classList.remove(
+        'border-amber-500',
+        'bg-amber-50',
+        'dark:bg-amber-950/50',
+        'text-amber-800',
+        'dark:text-amber-200',
+      );
+    }
+  }
+
+  function setPrimaryScanButtonMode(mode) {
+    // mode: 'standby' | 'live' | 'locked'
+    if (mode === 'live') {
+      if (els.startBtn) els.startBtn.classList.add('hidden');
+      if (els.rescanBtn) els.rescanBtn.classList.add('hidden');
+      if (els.captureBtn) {
+        els.captureBtn.classList.remove('hidden');
+        els.captureBtn.disabled = false;
+      }
+      if (els.stopBtn) els.stopBtn.classList.remove('hidden');
+    } else if (mode === 'locked') {
+      if (els.startBtn) els.startBtn.classList.add('hidden');
+      if (els.rescanBtn) els.rescanBtn.classList.remove('hidden');
+      if (els.captureBtn) {
+        els.captureBtn.classList.add('hidden');
+        els.captureBtn.disabled = true;
+      }
+      if (els.stopBtn) els.stopBtn.classList.add('hidden');
+      if (els.torchBtn) els.torchBtn.classList.add('hidden');
+    } else {
+      if (els.startBtn) els.startBtn.classList.remove('hidden');
+      if (els.rescanBtn) els.rescanBtn.classList.add('hidden');
+      if (els.captureBtn) {
+        els.captureBtn.classList.add('hidden');
+        els.captureBtn.disabled = true;
+      }
+      if (els.stopBtn) els.stopBtn.classList.add('hidden');
+      if (els.torchBtn) els.torchBtn.classList.add('hidden');
+    }
+  }
+
   function updateTelemetry(engineLabel, confidence, rawText, parsedBarcode, candidates) {
+    state.currentEngineLabel = engineLabel || state.currentEngineLabel;
     if (els.ocrEngineBadge) els.ocrEngineBadge.textContent = engineLabel || 'Idle';
     if (els.ocrConfidenceBadge) {
       els.ocrConfidenceBadge.textContent =
@@ -262,12 +339,13 @@
               : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200');
           btn.textContent =
             cand.barcode +
-            ' · ' +
+            ' (' +
             cand.format +
-            (cand.gs1Valid ? ' ✓' : '');
+            (cand.gs1Valid ? ', valid' : '') +
+            ')';
           btn.addEventListener('click', function () {
             els.barcodeInput.value = cand.barcode;
-            lookupBarcode(cand.barcode, { force: true });
+            lookupBarcode(cand.barcode, { force: true, source: state.lastSource || 'manual' });
           });
           els.candidatesList.appendChild(btn);
         });
@@ -277,12 +355,30 @@
     }
   }
 
+  function triggerHapticFeedback() {
+    if (navigator && typeof navigator.vibrate === 'function') {
+      try {
+        navigator.vibrate(35);
+      } catch (e) {}
+    }
+  }
+
+  function syncUrlBarcode(barcode) {
+    if (!window.history || typeof window.history.replaceState !== 'function') return;
+    try {
+      var url = new URL(window.location.href);
+      if (barcode) {
+        url.searchParams.set('barcode', barcode);
+      } else {
+        url.searchParams.delete('barcode');
+      }
+      url.searchParams.delete('error');
+      window.history.replaceState(null, '', url.pathname + url.search);
+    } catch (e) {}
+  }
+
   // --- Canvas Drawing (White Quiet Zone) & Contrast Preprocessing ---
 
-  /**
-   * Draw source region onto targetCanvas over a crisp #FFFFFF backdrop with quiet-zone margin.
-   * Ensures transparent PNG/SVG barcodes never turn black-on-black and always have quiet zones.
-   */
   function drawPaddedWhiteCanvas(source, sx, sy, sw, sh, targetCanvas, dw, dh, pad) {
     var margin = typeof pad === 'number' ? pad : 24;
     var w = dw + margin * 2;
@@ -296,9 +392,6 @@
     return { canvas: targetCanvas, ctx: ctx, width: w, height: h };
   }
 
-  /**
-   * Preprocess a canvas region into crisp high-contrast grayscale (composited over white) for digit OCR.
-   */
   function applyBarcodeContrastPreprocess(ctx, width, height) {
     var imgData = ctx.getImageData(0, 0, width, height);
     var data = imgData.data;
@@ -329,17 +422,51 @@
     var vw = video.videoWidth;
     var vh = video.videoHeight;
 
-    // Match the centered visual reticle proportions (~82% width, ~36% height)
-    var sx = Math.floor(vw * 0.09);
-    var sy = Math.floor(vh * 0.32);
-    var sw = Math.floor(vw * 0.82);
-    var sh = Math.floor(vh * 0.36);
+    // Match the centered optical reticle proportions (~84% width, ~44% height)
+    var sx = Math.floor(vw * 0.08);
+    var sy = Math.floor(vh * 0.28);
+    var sw = Math.floor(vw * 0.84);
+    var sh = Math.floor(vh * 0.44);
 
-    var scale = sw < 640 ? 2 : 1.5;
+    var scale = sw < 640 ? 2 : 1.35;
     var dw = Math.round(sw * scale);
     var dh = Math.round(sh * scale);
 
-    return drawPaddedWhiteCanvas(video, sx, sy, sw, sh, els.roiCanvas, dw, dh, 20);
+    return drawPaddedWhiteCanvas(video, sx, sy, sw, sh, els.roiCanvas, dw, dh, 24);
+  }
+
+  function captureVideoWideFrame() {
+    var video = els.video;
+    if (!video || !video.videoWidth || !video.videoHeight || !els.fullCanvas) return null;
+
+    var vw = video.videoWidth;
+    var vh = video.videoHeight;
+    var sx = Math.floor(vw * 0.05);
+    var sy = Math.floor(vh * 0.14);
+    var sw = Math.floor(vw * 0.9);
+    var sh = Math.floor(vh * 0.72);
+
+    var dw = Math.min(1600, Math.round(sw * 1.15));
+    var dh = Math.min(1200, Math.round(sh * 1.15));
+
+    return drawPaddedWhiteCanvas(video, sx, sy, sw, sh, els.fullCanvas, dw, dh, 24);
+  }
+
+  function captureSnapshotDataUrlFromVideo() {
+    var video = els.video;
+    if (!video || !video.videoWidth || !video.videoHeight) return '';
+    try {
+      var snapCanvas = document.createElement('canvas');
+      var maxW = 1280;
+      var scale = Math.min(1, maxW / video.videoWidth);
+      snapCanvas.width = Math.round(video.videoWidth * scale);
+      snapCanvas.height = Math.round(video.videoHeight * scale);
+      var ctx = snapCanvas.getContext('2d');
+      ctx.drawImage(video, 0, 0, snapCanvas.width, snapCanvas.height);
+      return snapCanvas.toDataURL('image/jpeg', 0.86);
+    } catch (e) {
+      return '';
+    }
   }
 
   function createLowerDigitBandCanvas(sourceCanvas) {
@@ -417,7 +544,7 @@
         }
         return Tesseract.createWorker('eng', 1, {
           logger: function (m) {
-            if (m && m.status && els.ocrEngineBadge && state.ocrLoadingPromise) {
+            if (m && m.status && els.ocrEngineBadge && state.ocrLoadingPromise && !state.scanLocked) {
               var pct = typeof m.progress === 'number' ? ' ' + Math.round(m.progress * 100) + '%' : '';
               els.ocrEngineBadge.textContent = m.status + pct;
             }
@@ -535,7 +662,21 @@
     return runNativeBarcodeDetect(frame.canvas);
   }
 
-  // --- Camera Lifecycle ---
+  // --- Camera Lifecycle & Scan Lock ---
+
+  function pickPreferredRearCamera(videoInputs) {
+    for (var i = 0; i < videoInputs.length; i++) {
+      var lbl = (videoInputs[i].label || '').toLowerCase();
+      if (
+        lbl.indexOf('back') !== -1 ||
+        lbl.indexOf('rear') !== -1 ||
+        lbl.indexOf('environment') !== -1
+      ) {
+        return videoInputs[i].deviceId;
+      }
+    }
+    return '';
+  }
 
   function populateCameraList() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) {
@@ -555,14 +696,23 @@
         opt.textContent = dev.label || 'Camera ' + (idx + 1);
         els.cameraSelect.appendChild(opt);
       });
-      if (currentVal) els.cameraSelect.value = currentVal;
+      if (currentVal) {
+        els.cameraSelect.value = currentVal;
+      } else {
+        var rearId = pickPreferredRearCamera(videoInputs);
+        if (rearId) els.cameraSelect.value = rearId;
+      }
       els.cameraSelect.classList.remove('hidden');
     });
   }
 
-  function stopCamera() {
+  function stopCamera(options) {
+    var preserveSnapshot = Boolean(options && options.preserveSnapshot);
+    var lockedBarcode = options && options.lockedBarcode ? options.lockedBarcode : '';
+
     state.isScanning = false;
     state.torchOn = false;
+    updateTorchButtonUi();
 
     if (state.ocrTimer) {
       window.clearTimeout(state.ocrTimer);
@@ -586,35 +736,53 @@
       els.video.srcObject = null;
       els.video.classList.add('hidden');
     }
-    if (els.reticle) els.reticle.classList.add('hidden');
-    setReticleState('idle');
-    if (els.standby && els.uploadPreview && els.uploadPreview.classList.contains('hidden')) {
-      els.standby.classList.remove('hidden');
-    }
 
-    if (els.startBtn) els.startBtn.classList.remove('hidden');
-    if (els.captureBtn) {
-      els.captureBtn.classList.add('hidden');
-      els.captureBtn.disabled = true;
+    if (preserveSnapshot) {
+      if (els.reticle) els.reticle.classList.remove('hidden');
+      setReticleState(
+        'locked',
+        lockedBarcode ? 'Locked: ' + lockedBarcode : 'Scan locked',
+        'Scan held. Inspect the result or scan another barcode.',
+      );
+      setPrimaryScanButtonMode('locked');
+      setStatus(
+        lockedBarcode ? 'Barcode locked: ' + lockedBarcode : 'Barcode locked',
+        'locked',
+      );
+    } else {
+      if (els.reticle) els.reticle.classList.add('hidden');
+      setReticleState('idle');
+      if (els.standby && els.uploadPreview && els.uploadPreview.classList.contains('hidden')) {
+        els.standby.classList.remove('hidden');
+      }
+      setPrimaryScanButtonMode(state.scanLocked ? 'locked' : 'standby');
+      if (!state.scanLocked) {
+        setStatus('Camera standby', 'idle');
+      }
     }
-    if (els.stopBtn) els.stopBtn.classList.add('hidden');
-    if (els.torchBtn) els.torchBtn.classList.add('hidden');
-
-    setStatus('Camera standby', 'idle');
   }
 
   function scheduleBarcodeLoop() {
-    if (!state.isScanning) return;
+    if (!state.isScanning || state.scanLocked) return;
     state.barcodeTimer = window.setTimeout(function () {
-      if (!state.isScanning || els.video.readyState < 2 || !shouldUseBarcodeBars()) {
+      if (!state.isScanning || state.scanLocked || els.video.readyState < 2 || !shouldUseBarcodeBars()) {
         scheduleBarcodeLoop();
         return;
       }
 
-      var frame = captureVideoRoiFrame();
-      detectBarcodeBarsFromCanvas(frame)
+      state.frameTick += 1;
+      var roiFrame = captureVideoRoiFrame();
+      detectBarcodeBarsFromCanvas(roiFrame)
         .then(function (hit) {
-          if (hit && state.isScanning) {
+          if (hit) return hit;
+          // Every 3rd tick, scan a wider crop to catch vertical bottle/can barcodes
+          if (state.frameTick % 3 === 0) {
+            return detectBarcodeBarsFromCanvas(captureVideoWideFrame());
+          }
+          return null;
+        })
+        .then(function (hit) {
+          if (hit && state.isScanning && !state.scanLocked) {
             handleDetectedBarcode(hit.barcode, hit.engine, 99, hit.barcode, [
               {
                 barcode: hit.barcode,
@@ -626,15 +794,23 @@
           }
         })
         .finally(function () {
-          scheduleBarcodeLoop();
+          if (state.isScanning && !state.scanLocked) {
+            scheduleBarcodeLoop();
+          }
         });
     }, BARCODE_LOOP_INTERVAL_MS);
   }
 
   function scheduleOcrLoop() {
-    if (!state.isScanning) return;
+    if (!state.isScanning || state.scanLocked) return;
     state.ocrTimer = window.setTimeout(function () {
-      if (!state.isScanning || state.ocrBusy || els.video.readyState < 2 || !shouldUseOcr()) {
+      if (
+        !state.isScanning ||
+        state.scanLocked ||
+        state.ocrBusy ||
+        els.video.readyState < 2 ||
+        !shouldUseOcr()
+      ) {
         scheduleOcrLoop();
         return;
       }
@@ -645,7 +821,6 @@
         return;
       }
 
-      // Extract printed-digit band first (avoids vertical barcode bars scrambling Tesseract PSM 7)
       var digitBand = createLowerDigitBandCanvas(frame.canvas);
       applyBarcodeContrastPreprocess(frame.ctx, frame.width, frame.height);
 
@@ -654,7 +829,7 @@
 
       runOcrOnCanvas(digitBand || frame.canvas, '7')
         .then(function (result) {
-          if (!state.isScanning) return null;
+          if (!state.isScanning || state.scanLocked) return null;
           var text = result && result.data ? result.data.text : '';
           var conf = result && result.data ? result.data.confidence : null;
           var candidates = extractBarcodeCandidates(text);
@@ -665,7 +840,7 @@
           return { data: { text: text, confidence: conf } };
         })
         .then(function (result) {
-          if (!state.isScanning || !result) return;
+          if (!state.isScanning || state.scanLocked || !result) return;
           var text = result && result.data ? result.data.text : '';
           var conf = result && result.data ? result.data.confidence : null;
           var candidates = extractBarcodeCandidates(text);
@@ -679,7 +854,12 @@
             candidates,
           );
 
-          if (best && (best.gs1Valid || (typeof conf === 'number' && conf >= 58))) {
+          var highConfDigits =
+            best &&
+            (best.gs1Valid ||
+              (typeof conf === 'number' && conf >= 74 && best.barcode.length >= 12));
+
+          if (highConfDigits) {
             handleDetectedBarcode(
               best.barcode,
               'Tesseract OCR (Live)',
@@ -692,13 +872,15 @@
         .catch(function (err) {
           if (!shouldUseBarcodeBars()) {
             showCameraAlert(err && err.message ? err.message : 'OCR processing paused.');
-          } else if (els.ocrEngineBadge) {
+          } else if (els.ocrEngineBadge && !state.scanLocked) {
             els.ocrEngineBadge.textContent = 'Local Barcode Active (OCR offline)';
           }
         })
         .finally(function () {
           state.ocrBusy = false;
-          scheduleOcrLoop();
+          if (state.isScanning && !state.scanLocked) {
+            scheduleOcrLoop();
+          }
         });
     }, OCR_LOOP_INTERVAL_MS);
   }
@@ -707,22 +889,27 @@
     showCameraAlert('');
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       showCameraAlert(
-        'Live camera access is unavailable in this browser context (HTTPS or localhost is required). Use "Upload barcode photo" or type the barcode below.',
+        'Live camera access is unavailable in this browser context (HTTPS or localhost is required). Drop, paste, or upload a barcode photo, or enter digits manually.',
       );
       setStatus('Camera unavailable', 'error');
       return;
     }
 
+    state.scanLocked = false;
+    state.frameTick = 0;
     stopCamera();
-    if (els.uploadPreview) els.uploadPreview.classList.add('hidden');
+    if (els.uploadPreview) {
+      els.uploadPreview.removeAttribute('src');
+      els.uploadPreview.classList.add('hidden');
+    }
     if (els.standby) els.standby.classList.add('hidden');
     setStatus('Requesting camera permission...', 'busy');
 
     var constraints = {
       audio: false,
       video: deviceId
-        ? { deviceId: { exact: deviceId }, width: { ideal: 1280 }, height: { ideal: 720 } }
-        : { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+        ? { deviceId: { exact: deviceId }, width: { ideal: 1920 }, height: { ideal: 1080 } }
+        : { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
     };
 
     navigator.mediaDevices
@@ -730,23 +917,26 @@
       .then(function (stream) {
         state.stream = stream;
         state.isScanning = true;
+        state.lastSource = 'camera';
         els.video.srcObject = stream;
         els.video.classList.remove('hidden');
         if (els.reticle) els.reticle.classList.remove('hidden');
         setReticleState('scanning', activeScanHudLabel());
-
-        if (els.startBtn) els.startBtn.classList.add('hidden');
-        if (els.captureBtn) {
-          els.captureBtn.classList.remove('hidden');
-          els.captureBtn.disabled = false;
-        }
-        if (els.stopBtn) els.stopBtn.classList.remove('hidden');
+        setPrimaryScanButtonMode('live');
 
         var track = stream.getVideoTracks()[0];
         if (track && typeof track.getCapabilities === 'function') {
           var caps = track.getCapabilities();
           if (caps && caps.torch && els.torchBtn) {
             els.torchBtn.classList.remove('hidden');
+          }
+          if (
+            caps &&
+            Array.isArray(caps.focusMode) &&
+            caps.focusMode.indexOf('continuous') !== -1 &&
+            typeof track.applyConstraints === 'function'
+          ) {
+            track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(function () {});
           }
         }
 
@@ -769,7 +959,7 @@
                   ? err.message
                   : 'Could not start OCR engine. Enter barcode digits manually.',
               );
-            } else if (els.ocrEngineBadge) {
+            } else if (els.ocrEngineBadge && !state.scanLocked) {
               els.ocrEngineBadge.textContent = 'Local Barcode Active (OCR offline)';
             }
           });
@@ -804,19 +994,19 @@
 
     detectBarcodeBarsFromCanvas(frame)
       .then(function (barHit) {
+        if (barHit) return barHit;
+        return detectBarcodeBarsFromCanvas(captureVideoWideFrame());
+      })
+      .then(function (barHit) {
         if (barHit) {
-          var cand = [
+          handleDetectedBarcode(barHit.barcode, barHit.engine + ' (Snap)', 99, barHit.barcode, [
             {
               barcode: barHit.barcode,
               format: barHit.format,
               gs1Valid: barHit.gs1Valid,
               score: barHit.gs1Valid ? 140 : 110,
             },
-          ];
-          updateTelemetry(barHit.engine, 99, barHit.barcode, barHit.barcode, cand);
-          setReticleState('locked', 'Locked: ' + barHit.barcode);
-          els.barcodeInput.value = barHit.barcode;
-          lookupBarcode(barHit.barcode, { force: true });
+          ]);
           return;
         }
 
@@ -846,13 +1036,17 @@
 
           var candidates = extractBarcodeCandidates(combinedText);
           var chosen = candidates.length > 0 ? candidates[0].barcode : '';
-          updateTelemetry('Tesseract OCR (Snap)', conf, combinedText, chosen, candidates);
 
           if (chosen) {
-            setReticleState('locked', 'Locked: ' + chosen);
-            els.barcodeInput.value = chosen;
-            lookupBarcode(chosen, { force: true });
+            handleDetectedBarcode(
+              chosen,
+              'Tesseract OCR (Snap)',
+              conf,
+              combinedText,
+              candidates,
+            );
           } else {
+            updateTelemetry('Tesseract OCR (Snap)', conf, combinedText, '', candidates);
             showCameraAlert('No 8–14 digit barcode was detected in that frame. Move closer or adjust lighting and try again.');
           }
         });
@@ -861,20 +1055,22 @@
         showCameraAlert(err && err.message ? err.message : 'Frame capture failed.');
       })
       .finally(function () {
-        if (state.isScanning) {
+        if (state.isScanning && !state.scanLocked) {
           setStatus('Scanning barcode + OCR...', 'active');
-          els.captureBtn.disabled = false;
+          if (els.captureBtn) els.captureBtn.disabled = false;
         }
       });
   }
 
-  // --- Uploaded Photo Barcode + OCR ---
+  // --- Uploaded / Dropped / Pasted Photo Barcode + OCR ---
 
   function handleUploadedImage(file) {
     if (!file) return;
+    state.scanLocked = false;
+    state.lastSource = 'photo';
     stopCamera();
     showCameraAlert('');
-    setStatus('Reading barcode from uploaded photo...', 'busy');
+    setStatus('Reading barcode from photo...', 'busy');
 
     var objectUrl = URL.createObjectURL(file);
     var img = new Image();
@@ -885,7 +1081,7 @@
         els.uploadPreview.classList.remove('hidden');
       }
       if (els.reticle) els.reticle.classList.remove('hidden');
-      setReticleState('scanning', 'Decoding photo...');
+      setReticleState('scanning', 'Decoding photo...', 'Analyzing barcode bars and digits...');
 
       var maxDim = 2000;
       var srcW = img.naturalWidth || img.width || 640;
@@ -906,8 +1102,31 @@
         28,
       );
 
-      // Step 1: Fast local 1D bar decoding (plus native BarcodeDetector if supported) on crisp white-padded canvas
+      // Step 1: Full image bar decoding; if missed on a wide phone photo, retry zoomed center crop
       detectBarcodeBarsFromCanvas(frame)
+        .then(function (barHit) {
+          if (barHit) return barHit;
+          if (srcW >= 800 && srcH >= 600) {
+            var cropW = Math.floor(srcW * 0.62);
+            var cropH = Math.floor(srcH * 0.56);
+            var cropX = Math.floor((srcW - cropW) * 0.5);
+            var cropY = Math.floor((srcH - cropH) * 0.5);
+            var zScale = Math.min(2, maxDim / Math.max(cropW, cropH));
+            var zoomFrame = drawPaddedWhiteCanvas(
+              img,
+              cropX,
+              cropY,
+              cropW,
+              cropH,
+              els.roiCanvas,
+              Math.round(cropW * zScale),
+              Math.round(cropH * zScale),
+              28,
+            );
+            return detectBarcodeBarsFromCanvas(zoomFrame);
+          }
+          return null;
+        })
         .then(function (barHit) {
           if (barHit) {
             var cand = [
@@ -918,11 +1137,22 @@
                 score: barHit.gs1Valid ? 140 : 110,
               },
             ];
+            state.scanLocked = true;
             updateTelemetry(barHit.engine + ' (Photo)', 99, barHit.barcode, barHit.barcode, cand);
-            setStatus('Barcode decoded from photo', 'active');
-            setReticleState('locked', 'Locked: ' + barHit.barcode);
+            setStatus('Barcode locked: ' + barHit.barcode, 'locked');
+            setReticleState(
+              'locked',
+              'Locked: ' + barHit.barcode,
+              'Photo scan held. Inspect the result or scan another barcode.',
+            );
+            setPrimaryScanButtonMode('locked');
             els.barcodeInput.value = barHit.barcode;
-            lookupBarcode(barHit.barcode, { force: true });
+            triggerHapticFeedback();
+            lookupBarcode(barHit.barcode, {
+              force: true,
+              source: 'photo',
+              engineLabel: barHit.engine + ' (Photo)',
+            });
             return;
           }
 
@@ -936,7 +1166,7 @@
             return;
           }
 
-          // Step 2: OCR fallback (preprocess white-backed image + try lower digit crop & full frame)
+          // Step 2: OCR fallback (white-backed image + lower digit band & full frame)
           setStatus('Running OCR fallback on photo...', 'busy');
           var digitBand = createLowerDigitBandCanvas(frame.canvas);
           applyBarcodeContrastPreprocess(frame.ctx, frame.width, frame.height);
@@ -974,10 +1204,21 @@
             return chosen;
           }).then(function (chosen) {
             if (chosen) {
-              setStatus('Barcode extracted from photo', 'active');
-              setReticleState('locked', 'Locked: ' + chosen);
+              state.scanLocked = true;
+              setStatus('Barcode locked: ' + chosen, 'locked');
+              setReticleState(
+                'locked',
+                'Locked: ' + chosen,
+                'Photo scan held. Inspect the result or scan another barcode.',
+              );
+              setPrimaryScanButtonMode('locked');
               els.barcodeInput.value = chosen;
-              lookupBarcode(chosen, { force: true });
+              triggerHapticFeedback();
+              lookupBarcode(chosen, {
+                force: true,
+                source: 'photo',
+                engineLabel: 'Tesseract OCR (Photo)',
+              });
             } else {
               setStatus('No barcode digits found in photo', 'error');
               if (els.reticle) els.reticle.classList.add('hidden');
@@ -1009,18 +1250,26 @@
   // --- Detection Handling & Catalog API Lookup ---
 
   function handleDetectedBarcode(barcode, engineLabel, confidence, rawText, candidates) {
-    var now = Date.now();
-    if (
-      barcode === state.lastLookupCode &&
-      now - state.lastLookupAt < COOLDOWN_MS
-    ) {
-      return;
+    if (state.scanLocked) return;
+
+    var snapshotUrl = captureSnapshotDataUrlFromVideo();
+    state.scanLocked = true;
+    state.lastSource = 'camera';
+
+    if (snapshotUrl && els.uploadPreview) {
+      els.uploadPreview.src = snapshotUrl;
+      els.uploadPreview.classList.remove('hidden');
     }
 
     updateTelemetry(engineLabel, confidence, rawText, barcode, candidates);
-    setReticleState('locked', 'Locked: ' + barcode);
+    stopCamera({ preserveSnapshot: true, lockedBarcode: barcode });
     els.barcodeInput.value = barcode;
-    lookupBarcode(barcode, { force: false });
+    triggerHapticFeedback();
+    lookupBarcode(barcode, {
+      force: true,
+      source: 'camera',
+      engineLabel: engineLabel,
+    });
   }
 
   function lookupBarcode(rawCode, opts) {
@@ -1036,8 +1285,14 @@
       return;
     }
 
+    var engineLabel =
+      (opts && opts.engineLabel) || state.currentEngineLabel || 'Manual lookup';
     state.lastLookupCode = clean;
     state.lastLookupAt = now;
+    if (opts && opts.source) {
+      state.lastSource = opts.source;
+    }
+
     if (state.redirectTimer) {
       window.clearTimeout(state.redirectTimer);
       state.redirectTimer = null;
@@ -1057,7 +1312,10 @@
         return res.json();
       })
       .then(function (data) {
-        renderLookupResult(data);
+        state.scanLocked = true;
+        syncUrlBarcode(data.barcode || clean);
+        saveActiveScan(data, engineLabel);
+        renderLookupResult(data, engineLabel);
         saveRecentScan(data);
 
         if (data.found && els.autoRedirect && els.autoRedirect.checked && data.lookupUrl) {
@@ -1071,18 +1329,105 @@
         if (els.resultContent) {
           els.resultContent.innerHTML = '';
           var errBox = document.createElement('div');
-          errBox.className = 'p-4 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-800 dark:text-rose-200';
-          errBox.textContent = 'Could not reach the catalog lookup API. Use "Check code" to open the barcode page directly.';
+          errBox.className =
+            'p-4 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-800 dark:text-rose-200 space-y-2';
+          var errTitle = document.createElement('div');
+          errTitle.className = 'font-bold';
+          errTitle.textContent = 'Lookup service unavailable';
+          var errMsg = document.createElement('p');
+          errMsg.textContent =
+            'Could not reach the catalog lookup API for barcode ' +
+            clean +
+            '. Use "Check code" to open the direct lookup route.';
+          errBox.appendChild(errTitle);
+          errBox.appendChild(errMsg);
           els.resultContent.appendChild(errBox);
           els.resultContent.classList.remove('hidden');
         }
       });
   }
 
-  function renderLookupResult(data) {
+  function clearActiveScan(options) {
+    var restartCamera = Boolean(options && options.restartCamera);
+    state.scanLocked = false;
+    state.lastLookupCode = '';
+    state.lastLookupAt = 0;
+    state.currentEngineLabel = '';
+
+    if (state.redirectTimer) {
+      window.clearTimeout(state.redirectTimer);
+      state.redirectTimer = null;
+    }
+
+    try {
+      window.sessionStorage.removeItem(ACTIVE_SCAN_KEY);
+    } catch (e) {}
+
+    syncUrlBarcode('');
+    showCameraAlert('');
+
+    if (els.barcodeInput) els.barcodeInput.value = '';
+    if (els.uploadPreview) {
+      els.uploadPreview.removeAttribute('src');
+      els.uploadPreview.classList.add('hidden');
+    }
+
+    updateTelemetry('Idle', null, 'Waiting for frame or photo', '', []);
+
+    if (els.resultContent) {
+      els.resultContent.innerHTML = '';
+      els.resultContent.classList.add('hidden');
+    }
     if (els.resultLoading) els.resultLoading.classList.add('hidden');
+    if (els.resultEmpty) els.resultEmpty.classList.remove('hidden');
+
+    if (restartCamera) {
+      startCamera(els.cameraSelect ? els.cameraSelect.value : '');
+    } else {
+      stopCamera();
+      if (els.standby) els.standby.classList.remove('hidden');
+      setPrimaryScanButtonMode('standby');
+      setStatus('Camera standby', 'idle');
+    }
+  }
+
+  function buildResultFooterControls() {
+    var utilityRow = document.createElement('div');
+    utilityRow.className =
+      'flex items-center justify-between gap-2 pt-3 border-t border-slate-200 dark:border-slate-800';
+
+    var scanNextBtn = document.createElement('button');
+    scanNextBtn.type = 'button';
+    scanNextBtn.className =
+      'min-h-[38px] px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-xs font-bold transition-colors';
+    scanNextBtn.textContent = 'Scan next barcode';
+    scanNextBtn.addEventListener('click', function () {
+      clearActiveScan({ restartCamera: state.lastSource === 'camera' });
+    });
+
+    var clearBtn = document.createElement('button');
+    clearBtn.type = 'button';
+    clearBtn.className =
+      'min-h-[38px] px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 transition-colors';
+    clearBtn.textContent = 'Clear result';
+    clearBtn.addEventListener('click', function () {
+      clearActiveScan({ restartCamera: false });
+    });
+
+    utilityRow.appendChild(scanNextBtn);
+    utilityRow.appendChild(clearBtn);
+    return utilityRow;
+  }
+
+  function renderLookupResult(data, engineLabel) {
+    if (els.resultLoading) els.resultLoading.classList.add('hidden');
+    if (els.resultEmpty) els.resultEmpty.classList.add('hidden');
     if (!els.resultContent) return;
     els.resultContent.innerHTML = '';
+
+    var scannedCode = (data && (data.barcode || data.scannedBarcode)) || '';
+    var formatLabel = (data && data.format) || detectFormat(scannedCode);
+    var gs1Valid = Boolean(data && data.gs1Valid);
 
     if (data && data.found && data.product) {
       var prod = data.product;
@@ -1100,9 +1445,27 @@
       var titleWrap = document.createElement('div');
       titleWrap.className = 'min-w-0';
 
-      var badge = document.createElement('div');
-      badge.className = 'inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-400 mb-1';
-      badge.textContent = 'Catalog match found';
+      var badgeRow = document.createElement('div');
+      badgeRow.className = 'flex flex-wrap items-center gap-2 mb-1.5';
+
+      var matchBadge = document.createElement('span');
+      matchBadge.className =
+        'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-[11px] font-bold text-emerald-800 dark:text-emerald-300';
+      var dot = document.createElement('span');
+      dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400';
+      var matchText = document.createElement('span');
+      matchText.textContent = 'Matched catalog record';
+      matchBadge.appendChild(dot);
+      matchBadge.appendChild(matchText);
+      badgeRow.appendChild(matchBadge);
+
+      if (engineLabel) {
+        var sourceChip = document.createElement('span');
+        sourceChip.className =
+          'px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-[11px] font-medium text-slate-600 dark:text-slate-300';
+        sourceChip.textContent = engineLabel;
+        badgeRow.appendChild(sourceChip);
+      }
 
       var h3 = document.createElement('h3');
       h3.className = 'text-lg font-black text-slate-950 dark:text-white leading-tight';
@@ -1112,14 +1475,15 @@
       brandLine.className = 'text-xs text-slate-600 dark:text-slate-300 mt-0.5';
       brandLine.textContent = prod.brand + ' (' + prod.category + ')';
 
-      titleWrap.appendChild(badge);
+      titleWrap.appendChild(badgeRow);
       titleWrap.appendChild(h3);
       titleWrap.appendChild(brandLine);
 
       var scoreSeal = document.createElement('div');
-      scoreSeal.className = 'shrink-0 px-3 py-2 rounded-lg border text-center ' + scoreTierClass;
+      scoreSeal.className =
+        'shrink-0 px-3 py-2 rounded-lg border text-center ' + scoreTierClass;
       var scoreNum = document.createElement('div');
-      scoreNum.className = 'font-mono text-xl font-black leading-none';
+      scoreNum.className = 'font-mono text-xl font-black leading-none tabular-nums';
       scoreNum.textContent = String(score);
       var scoreSub = document.createElement('div');
       scoreSub.className = 'font-mono text-[10px] font-bold mt-0.5';
@@ -1131,16 +1495,32 @@
       topRow.appendChild(scoreSeal);
       els.resultContent.appendChild(topRow);
 
+      if (Array.isArray(prod.dietaryTags) && prod.dietaryTags.length > 0) {
+        var tagsWrap = document.createElement('div');
+        tagsWrap.className = 'flex flex-wrap gap-1.5';
+        prod.dietaryTags.slice(0, 4).forEach(function (tag) {
+          var tagEl = document.createElement('span');
+          tagEl.className =
+            'px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-300';
+          tagEl.textContent = tag;
+          tagsWrap.appendChild(tagEl);
+        });
+        els.resultContent.appendChild(tagsWrap);
+      }
+
       if (prod.status === 'banned') {
         var banAlert = document.createElement('div');
-        banAlert.className = 'p-3 rounded-lg bg-rose-50 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-800 text-xs font-semibold text-rose-900 dark:text-rose-200';
-        banAlert.textContent = 'Regulatory ban active: ' + (prod.banReason || 'Do not consume.');
+        banAlert.className =
+          'p-3 rounded-lg bg-rose-50 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-800 text-xs font-semibold text-rose-900 dark:text-rose-200';
+        banAlert.textContent =
+          'Regulatory ban active: ' + (prod.banReason || 'Do not consume.');
         els.resultContent.appendChild(banAlert);
       }
 
       if (data.userConflict && data.userConflict.hasConflicts) {
         var conflictBox = document.createElement('div');
-        conflictBox.className = 'p-3 rounded-lg border text-xs font-semibold ' +
+        conflictBox.className =
+          'p-3 rounded-lg border text-xs font-semibold ' +
           (data.userConflict.hasAllergenConflict
             ? 'bg-rose-50 dark:bg-rose-950/60 border-rose-300 dark:border-rose-800 text-rose-900 dark:text-rose-200'
             : 'bg-amber-50 dark:bg-amber-950/50 border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200');
@@ -1152,12 +1532,13 @@
       }
 
       var meta = document.createElement('div');
-      meta.className = 'grid grid-cols-2 gap-2 p-3 rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 text-xs';
+      meta.className =
+        'grid grid-cols-2 gap-2 p-3 rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 text-xs';
 
       var codeCell = document.createElement('div');
       var codeLabel = document.createElement('div');
       codeLabel.className = 'text-[11px] text-slate-500 dark:text-slate-400';
-      codeLabel.textContent = 'Barcode';
+      codeLabel.textContent = 'Barcode (' + formatLabel + ')';
       var codeVal = document.createElement('div');
       codeVal.className = 'font-mono font-bold text-slate-900 dark:text-slate-100';
       codeVal.textContent = prod.barcode;
@@ -1200,49 +1581,147 @@
 
       if (els.autoRedirect && els.autoRedirect.checked) {
         var autoNotice = document.createElement('p');
-        autoNotice.className = 'text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 text-center';
+        autoNotice.className =
+          'text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 text-center';
         autoNotice.textContent = 'Opening food catalog dossier...';
         els.resultContent.appendChild(autoNotice);
       }
+
+      els.resultContent.appendChild(buildResultFooterControls());
     } else {
+      // Formal, structured "No product matched" notice
+      var missHeader = document.createElement('div');
+      missHeader.className = 'flex items-start justify-between gap-3';
+
+      var missHeadingWrap = document.createElement('div');
+      missHeadingWrap.className = 'space-y-1';
+
+      var missPill = document.createElement('div');
+      missPill.className =
+        'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 text-[11px] font-bold text-amber-800 dark:text-amber-300';
+      var missDot = document.createElement('span');
+      missDot.className = 'w-1.5 h-1.5 rounded-full bg-amber-600 dark:bg-amber-400';
+      var missPillText = document.createElement('span');
+      missPillText.textContent = 'No product matched';
+      missPill.appendChild(missDot);
+      missPill.appendChild(missPillText);
+
       var missTitle = document.createElement('h3');
-      missTitle.className = 'text-base font-black text-slate-950 dark:text-white';
-      missTitle.textContent = 'Barcode not in catalog yet';
+      missTitle.className = 'text-lg font-black text-slate-950 dark:text-white leading-tight';
+      missTitle.textContent = 'No matching food in catalog';
+
+      missHeadingWrap.appendChild(missPill);
+      missHeadingWrap.appendChild(missTitle);
+      missHeader.appendChild(missHeadingWrap);
+      els.resultContent.appendChild(missHeader);
 
       var missBody = document.createElement('p');
       missBody.className = 'text-xs text-slate-600 dark:text-slate-300 leading-relaxed';
       missBody.textContent =
-        'No food product matched ' +
-        (data && data.barcode ? data.barcode : '') +
-        '. Check if a digit was misread above, or search the catalog by brand name.';
+        'No food product matched barcode ' +
+        (scannedCode || '--') +
+        ' in the TrueLabel catalog. Review the captured code below or search by brand and product name.';
+      els.resultContent.appendChild(missBody);
+
+      var verifyBox = document.createElement('div');
+      verifyBox.className =
+        'grid grid-cols-2 gap-2 p-3 rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 text-xs';
+
+      var scannedCell = document.createElement('div');
+      var scannedLbl = document.createElement('div');
+      scannedLbl.className = 'text-[11px] text-slate-500 dark:text-slate-400';
+      scannedLbl.textContent = 'Scanned barcode';
+      var scannedVal = document.createElement('div');
+      scannedVal.className = 'font-mono font-bold text-slate-900 dark:text-slate-100 break-all';
+      scannedVal.textContent = scannedCode || '--';
+      scannedCell.appendChild(scannedLbl);
+      scannedCell.appendChild(scannedVal);
+
+      var checkCell = document.createElement('div');
+      var checkLbl = document.createElement('div');
+      checkLbl.className = 'text-[11px] text-slate-500 dark:text-slate-400';
+      checkLbl.textContent = 'Verification (' + formatLabel + ')';
+      var checkVal = document.createElement('div');
+      checkVal.className =
+        'font-semibold ' +
+        (gs1Valid
+          ? 'text-emerald-700 dark:text-emerald-400'
+          : 'text-amber-700 dark:text-amber-300');
+      checkVal.textContent = gs1Valid
+        ? 'Valid check digit (not yet indexed)'
+        : 'Check digit unverified (verify digits)';
+      checkCell.appendChild(checkLbl);
+      checkCell.appendChild(checkVal);
+
+      verifyBox.appendChild(scannedCell);
+      verifyBox.appendChild(checkCell);
+      els.resultContent.appendChild(verifyBox);
 
       var missActions = document.createElement('div');
-      missActions.className = 'flex flex-col gap-2 pt-2';
+      missActions.className = 'flex flex-col gap-2 pt-1';
+
+      var editDigitsBtn = document.createElement('button');
+      editDigitsBtn.type = 'button';
+      editDigitsBtn.className =
+        'min-h-[44px] w-full inline-flex items-center justify-center px-4 py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-slate-200 dark:text-slate-900 text-white text-xs font-bold transition-colors';
+      editDigitsBtn.textContent = 'Edit barcode digits in lookup';
+      editDigitsBtn.addEventListener('click', function () {
+        if (els.barcodeInput) {
+          els.barcodeInput.focus();
+          els.barcodeInput.select();
+        }
+      });
 
       var notFoundLink = document.createElement('a');
       notFoundLink.href = (data && data.lookupUrl) || '/catalog';
       notFoundLink.className =
-        'min-h-[44px] w-full inline-flex items-center justify-center px-4 py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 text-white text-xs font-bold transition-colors';
+        'min-h-[44px] w-full inline-flex items-center justify-center px-4 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-xs font-bold transition-colors';
       notFoundLink.textContent = 'Open barcode lookup page';
 
       var browseLink = document.createElement('a');
       browseLink.href = '/catalog';
       browseLink.className =
         'min-h-[44px] w-full inline-flex items-center justify-center px-4 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold transition-colors';
-      browseLink.textContent = 'Browse food catalog';
+      browseLink.textContent = 'Search catalog by name';
 
+      missActions.appendChild(editDigitsBtn);
       missActions.appendChild(notFoundLink);
       missActions.appendChild(browseLink);
-
-      els.resultContent.appendChild(missTitle);
-      els.resultContent.appendChild(missBody);
       els.resultContent.appendChild(missActions);
+
+      els.resultContent.appendChild(buildResultFooterControls());
     }
 
     els.resultContent.classList.remove('hidden');
   }
 
-  // --- Session Recent Scans ---
+  // --- Session Active Scan Persistence & History ---
+
+  function saveActiveScan(data, engineLabel) {
+    if (!data || !data.barcode) return;
+    try {
+      window.sessionStorage.setItem(
+        ACTIVE_SCAN_KEY,
+        JSON.stringify({
+          barcode: data.barcode,
+          engineLabel: engineLabel || '',
+          data: data,
+          savedAt: Date.now(),
+        }),
+      );
+    } catch (e) {}
+  }
+
+  function loadActiveScan() {
+    try {
+      var raw = window.sessionStorage.getItem(ACTIVE_SCAN_KEY);
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      return parsed && parsed.barcode && parsed.data ? parsed : null;
+    } catch (e) {
+      return null;
+    }
+  }
 
   function loadRecentScans() {
     try {
@@ -1264,10 +1743,14 @@
     }
     els.recentWrap.classList.remove('hidden');
     list.forEach(function (item) {
-      var row = document.createElement('a');
-      row.href = item.href || '/catalog/barcode/' + encodeURIComponent(item.barcode);
+      var row = document.createElement('button');
+      row.type = 'button';
       row.className =
-        'min-h-[44px] px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 hover:border-emerald-600 flex items-center justify-between gap-2 text-xs transition-colors';
+        'w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 hover:border-emerald-600 dark:hover:border-emerald-500 text-left flex items-center justify-between gap-2 text-xs transition-colors';
+      row.addEventListener('click', function () {
+        els.barcodeInput.value = item.barcode;
+        lookupBarcode(item.barcode, { force: true, source: 'manual', engineLabel: 'Recent scan' });
+      });
 
       var left = document.createElement('div');
       left.className = 'min-w-0';
@@ -1285,8 +1768,8 @@
         'shrink-0 px-2 py-0.5 rounded font-mono text-[11px] font-bold ' +
         (item.found
           ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300'
-          : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200');
-      badge.textContent = item.found ? 'Open' : 'Unlisted';
+          : 'bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300');
+      badge.textContent = item.found ? 'Matched' : 'No match';
 
       row.appendChild(left);
       row.appendChild(badge);
@@ -1305,7 +1788,7 @@
       label:
         data.found && data.product
           ? data.product.brand + ' ' + data.product.name
-          : 'Unlisted barcode',
+          : 'No product matched',
       href: data.lookupUrl || '/catalog/barcode/' + encodeURIComponent(data.barcode),
     });
     if (list.length > 6) list = list.slice(0, 6);
@@ -1323,6 +1806,12 @@
     });
   }
 
+  if (els.rescanBtn) {
+    els.rescanBtn.addEventListener('click', function () {
+      clearActiveScan({ restartCamera: state.lastSource === 'camera' });
+    });
+  }
+
   if (els.stopBtn) {
     els.stopBtn.addEventListener('click', function () {
       stopCamera();
@@ -1335,7 +1824,7 @@
 
   if (els.engineMode) {
     els.engineMode.addEventListener('change', function () {
-      if (state.isScanning) {
+      if (state.isScanning && !state.scanLocked) {
         setReticleState('scanning', activeScanHudLabel());
         if (shouldUseOcr()) {
           ensureOcrWorker().catch(function () {});
@@ -1358,10 +1847,12 @@
       var track = state.stream.getVideoTracks()[0];
       if (!track || typeof track.applyConstraints !== 'function') return;
       state.torchOn = !state.torchOn;
+      updateTorchButtonUi();
       track
         .applyConstraints({ advanced: [{ torch: state.torchOn }] })
         .catch(function () {
           state.torchOn = false;
+          updateTorchButtonUi();
         });
     });
   }
@@ -1375,6 +1866,42 @@
     });
   }
 
+  // Drag & drop image onto the viewfinder chamber
+  if (els.chamber) {
+    els.chamber.addEventListener('dragover', function (event) {
+      event.preventDefault();
+      els.chamber.classList.add('ring-2', 'ring-emerald-500');
+    });
+    els.chamber.addEventListener('dragleave', function () {
+      els.chamber.classList.remove('ring-2', 'ring-emerald-500');
+    });
+    els.chamber.addEventListener('drop', function (event) {
+      event.preventDefault();
+      els.chamber.classList.remove('ring-2', 'ring-emerald-500');
+      var files = event.dataTransfer && event.dataTransfer.files;
+      if (files && files[0] && files[0].type && files[0].type.indexOf('image/') === 0) {
+        handleUploadedImage(files[0]);
+      }
+    });
+  }
+
+  // Clipboard image paste support
+  document.addEventListener('paste', function (event) {
+    var clipboardData = event.clipboardData;
+    if (!clipboardData || !clipboardData.items) return;
+    for (var i = 0; i < clipboardData.items.length; i++) {
+      var item = clipboardData.items[i];
+      if (item && item.type && item.type.indexOf('image/') === 0) {
+        var file = item.getAsFile();
+        if (file) {
+          event.preventDefault();
+          handleUploadedImage(file);
+          return;
+        }
+      }
+    }
+  });
+
   if (els.manualForm) {
     els.manualForm.addEventListener('submit', function (event) {
       event.preventDefault();
@@ -1383,8 +1910,9 @@
         showCameraAlert('Enter or scan a barcode number first.');
         return;
       }
+      showCameraAlert('');
       els.barcodeInput.value = code;
-      lookupBarcode(code, { force: true });
+      lookupBarcode(code, { force: true, source: 'manual', engineLabel: 'Manual lookup' });
     });
   }
 
@@ -1392,8 +1920,9 @@
     btn.addEventListener('click', function () {
       var code = btn.getAttribute('data-sample-barcode');
       if (!code) return;
+      showCameraAlert('');
       els.barcodeInput.value = code;
-      lookupBarcode(code, { force: true });
+      lookupBarcode(code, { force: true, source: 'manual', engineLabel: 'Sample barcode' });
     });
   });
 
@@ -1407,7 +1936,13 @@
   }
 
   window.addEventListener('beforeunload', function () {
-    stopCamera();
+    if (state.stream) {
+      state.stream.getTracks().forEach(function (track) {
+        try {
+          track.stop();
+        } catch (e) {}
+      });
+    }
     if (state.ocrWorker && typeof state.ocrWorker.terminate === 'function') {
       try {
         state.ocrWorker.terminate();
@@ -1415,9 +1950,29 @@
     }
   });
 
-  // Initial hydration if ?barcode=... was passed in URL
+  // Initial hydration: URL ?barcode=... first, otherwise restore last held session scan
   renderRecentScans();
   if (els.barcodeInput.value && normalizeBarcode(els.barcodeInput.value)) {
-    lookupBarcode(els.barcodeInput.value, { force: true });
+    lookupBarcode(els.barcodeInput.value, {
+      force: true,
+      source: 'manual',
+      engineLabel: 'URL lookup',
+    });
+  } else {
+    var savedScan = loadActiveScan();
+    if (savedScan) {
+      state.scanLocked = true;
+      state.lastLookupCode = savedScan.barcode;
+      els.barcodeInput.value = savedScan.barcode;
+      updateTelemetry(
+        savedScan.engineLabel || 'Saved scan',
+        null,
+        savedScan.barcode,
+        savedScan.barcode,
+        [],
+      );
+      setStatus('Scan held: ' + savedScan.barcode, 'locked');
+      renderLookupResult(savedScan.data, savedScan.engineLabel || 'Saved scan');
+    }
   }
 })();

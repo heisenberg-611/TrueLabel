@@ -20,6 +20,7 @@ function renderModulesToImageData(
     rotate90?: boolean;
     reverse180?: boolean;
     tiltPixels?: number;
+    shadowGradient?: boolean;
   } = {},
 ): RgbaImageData {
   const mw = options.moduleWidth ?? 2.4;
@@ -42,12 +43,15 @@ function renderModulesToImageData(
   const fgG = options.invert ? 255 : 23;
   const fgB = options.invert ? 255 : 42;
 
-  for (let i = 0; i < width * height; i++) {
-    const idx = i * 4;
-    data[idx] = bgR;
-    data[idx + 1] = bgG;
-    data[idx + 2] = bgB;
-    data[idx + 3] = bgA;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const idx = (y * width + x) * 4;
+      const shade = options.shadowGradient ? 1 - (x / width) * 0.62 : 1;
+      data[idx] = Math.round(bgR * shade);
+      data[idx + 1] = Math.round(bgG * shade);
+      data[idx + 2] = Math.round(bgB * shade);
+      data[idx + 3] = bgA;
+    }
   }
 
   const barTop = Math.floor(height * 0.14);
@@ -60,9 +64,10 @@ function renderModulesToImageData(
       const modIdx = Math.floor((x - shiftX) / mw) - quiet;
       if (modIdx >= 0 && modIdx < bitStr.length && bitStr[modIdx] === '1') {
         const idx = (y * width + x) * 4;
-        data[idx] = fgR;
-        data[idx + 1] = fgG;
-        data[idx + 2] = fgB;
+        const shade = options.shadowGradient ? 1 - (x / width) * 0.62 : 1;
+        data[idx] = Math.round(fgR * shade);
+        data[idx + 1] = Math.round(fgG * shade);
+        data[idx + 2] = Math.round(fgB * shade);
         data[idx + 3] = 255;
       }
     }
@@ -140,7 +145,7 @@ describe('TrueLabelBarcodeDecoder (Client Pure-JS 1D Scanline Decoder)', () => {
     expect(res?.barcode).toBe('7394376311482');
   });
 
-  it('decodes upside-down (180-degree), rotated (90-degree), tilted, and inverted contrast barcodes', () => {
+  it('decodes upside-down (180-degree), rotated (90-degree), tilted, inverted, and shadow-gradient barcodes', () => {
     const ean = BarcodeSvgGenerator.encodeBarcode('7394376311482')!;
     const c128 = BarcodeSvgGenerator.encodeBarcode('089470001382')!;
 
@@ -171,6 +176,12 @@ describe('TrueLabelBarcodeDecoder (Client Pure-JS 1D Scanline Decoder)', () => {
     expect(
       decoder.decodeFromImageData(
         renderModulesToImageData(ean.modules, { invert: true, moduleWidth: 2.2 }),
+      )?.barcode,
+    ).toBe('7394376311482');
+
+    expect(
+      decoder.decodeFromImageData(
+        renderModulesToImageData(ean.modules, { shadowGradient: true, moduleWidth: 2.2 }),
       )?.barcode,
     ).toBe('7394376311482');
   });
