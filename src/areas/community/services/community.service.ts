@@ -265,180 +265,157 @@ export class CommunityService {
     let experiences = 0;
     let questions = 0;
     for (const row of raw || []) {
-      if (row.kind === 'experience') experiences = Number(row.cnt) || 0;
-      if (row.kind === 'question') questions = Number(row.cnt) || 0;
+      if (row.kind === 'experience') experiences += Number(row.cnt) || 0;
+      if (row.kind === 'question') questions += Number(row.cnt) || 0;
     }
     return { all: experiences + questions, experiences, questions };
   }
 
-  // Feature N5: Paginated, searchable & sortable Reddit-style community feed
-  async feed(filterOrOptions: string | FeedQueryOptions, rawPage = 1) {
-    const opts: FeedQueryOptions =
-      typeof filterOrOptions === 'string'
-        ? { type: filterOrOptions, page: rawPage, limit: 12 }
-        : filterOrOptions || {};
+  private async loadTopTags(
+    limit = 10,
+  ): Promise<Array<{ name: string; count: number }>> {
+    if (typeof this.posts.createQueryBuilder !== 'function') {
+      return [];
+    }
+    const rows = await this.posts
+      .createQueryBuilder('p')
+      .select(['p.tags'])
+      .where('p.visibility = :visibility AND p.tags != :empty', {
+        visibility: 'visible',
+        empty: '',
+      })
+      .orderBy('p.createdAt', 'DESC')
+      .take(150)
+      .getMany();
 
+    const tally = new Map<string, number>();
+    for (const r of rows) {
+      for (const rawTag of (r.tags || '').split(', ')) {
+        const clean = rawTag.trim();
+        if (!clean) continue;
+        tally.set(clean, (tally.get(clean) || 0) + 1);
+      }
+    }
+
+    return Array.from(tally.entries())
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+      .slice(0, limit);
+  }
+
+  // Feature N5: Public paginated community feed with search, tag/product filters, and sorting
+  async feed(options: FeedQueryOptions = {}) {
     const filter =
-      opts.type === 'questions' || opts.type === 'experiences' ? opts.type : 'all';
+      options.type === 'experiences' || options.type === 'questions' ? options.type : 'all';
     const sort =
-      opts.sort === 'top' || opts.sort === 'unanswered' ? opts.sort : 'recent';
-    const page = Math.max(1, Math.min(10000, Math.floor(Number(opts.page) || 1)));
-    const limit = Math.max(1, Math.min(50, Math.floor(Number(opts.limit) || 12)));
-    const offset = (page - 1) * limit;
-    const query = typeof opts.q === 'string' ? opts.q.trim() : '';
-    const tag = typeof opts.tag === 'string' ? opts.tag.trim().replace(/^#/, '') : '';
+      options.sort === 'top' || options.sort === 'unanswered' ? options.sort : 'recent';
+    const query = (options.q || '').trim().slice(0, 100);
+    const tag = (options.tag || '').trim().replace(/^#/, '').slice(0, 40);
     const productId =
-      opts.productId && Number.isSafeInteger(opts.productId) && opts.productId > 0
-        ? opts.productId
+      options.productId && Number.isSafeInteger(options.productId) && options.productId > 0
+        ? options.productId
         : null;
+    const page = Math.max(1, Math.floor(Number(options.page) || 1));
+    const limit = Math.min(25, Math.max(1, Math.floor(Number(options.limit) || 12)));
+    const skip = (page - 1) * limit;
 
-    const applyFeedFilters = (qb: any) => {
-      qb.where('p.visibility = :visibility', { visibility: 'visible' });
-      if (filter === 'questions') {
-        qb.andWhere('p.kind = :kind', { kind: 'question' });
-      } else if (filter === 'experiences') {
-        qb.andWhere('p.kind = :kind', { kind: 'experience' });
-      }
-      if (sort === 'unanswered') {
-        qb.andWhere('p.kind = :uqKind AND p.resolved = :uqResolved', {
-          uqKind: 'question',
-          uqResolved: false,
-        }).andWhere(
-          (q: any) =>
-            'NOT EXISTS ' +
-            q
-              .subQuery()
-              .select('1')
-              .from(PostComment, 'uc')
-              .innerJoin('uc.author', 'uu')
-              .where(
-                'uc.postId = p.id AND uc.visibility = :visibility AND uu.role = :expertRole AND uu.isVerified = :verified',
-              )
-              .getQuery(),
-        );
-        qb.setParameters({ expertRole: 'inspector', verified: true });
-      }
-      if (productId) {
-        qb.andWhere('p.productId = :productId', { productId });
-      }
-      if (query) {
-        qb.andWhere(
-          '(LOWER(p.title) LIKE :search OR LOWER(p.body) LIKE :search OR LOWER(p.tags) LIKE :search)',
-          { search: `%${query.toLowerCase()}%` },
-        );
-      }
-      if (tag) {
-        qb.andWhere('LOWER(p.tags) LIKE :tagSearch', {
-          tagSearch: `%${tag.toLowerCase()}%`,
-        });
-      }
-      return qb;
-    };
+    const qb = this.posts
+      .createQueryBuilder('p')
+      .leftJoin('p.author', 'author')
+      .leftJoin('p.product', 'product')
+      .select(POST_SELECT_COLUMNS)
+      .where('p.visibility = :visibility', { visibility: 'visible' });
 
-    let rows: CommunityPost[] = [];
-    let total = 0;
+    if (filter === 'experiences') {
+      qb.andWhere('p.kind = :kind', { kind: 'experience' });
+    } else if (filter === 'questions' || sort === 'unanswered') {
+      qb.andWhere('p.kind = :kind', { kind: 'question' });
+    }
 
-    if (typeof this.posts.createQueryBuilder === 'function') {
-      if (sort === 'top') {
-        const countQb = applyFeedFilters(this.posts.createQueryBuilder('p'));
-        const idQb = applyFeedFilters(this.posts.createQueryBuilder('p'))
-          .leftJoin(PostReaction, 'r_sort', 'r_sort.postId = p.id')
-          .select('p.id', 'id')
-          .addSelect('COUNT(r_sort.id)', 'cnt')
-          .addSelect('MAX(p.createdAt)', 'latest')
-          .groupBy('p.id')
-          .orderBy('cnt', 'DESC')
-          .addOrderBy('latest', 'DESC')
-          .offset(offset)
-          .limit(limit);
+    if (sort === 'unanswered') {
+      qb.andWhere('p.resolved = :resolved', { resolved: false }).andWhere(
+        (sub) => {
+          const sq = sub
+            .subQuery()
+            .select('1')
+            .from(PostComment, 'c')
+            .innerJoin('c.author', 'cu')
+            .where('c.postId = p.id AND c.visibility = :cVis AND cu.role = :expRole AND cu.isVerified = :expVer')
+            .getQuery();
+          return `NOT EXISTS ${sq}`;
+        },
+      );
+      qb.setParameters({ cVis: 'visible', expRole: 'inspector', expVer: true });
+    }
 
-        const [rawIds, counted] = await Promise.all([idQb.getRawMany(), countQb.getCount()]);
-        total = counted;
-        const pageIds = (rawIds || []).map((r: any) => Number(r.id)).filter(Boolean);
-
-        if (pageIds.length > 0) {
-          const fetched = await this.posts
-            .createQueryBuilder('p')
-            .leftJoin('p.author', 'author')
-            .leftJoin('p.product', 'product')
-            .select(POST_SELECT_COLUMNS)
-            .where('p.id IN (:...pageIds)', { pageIds })
-            .getMany();
-          const byId = new Map(fetched.map((p) => [p.id, p]));
-          rows = pageIds.map((pid) => byId.get(pid)).filter((p): p is CommunityPost => !!p);
-        }
-      } else {
-        const qb = applyFeedFilters(this.posts.createQueryBuilder('p'))
-          .leftJoin('p.author', 'author')
-          .leftJoin('p.product', 'product')
-          .select(POST_SELECT_COLUMNS);
-
-        [rows, total] = await qb
-          .orderBy('p.createdAt', 'DESC')
-          .addOrderBy('p.id', 'DESC')
-          .skip(offset)
-          .take(limit)
-          .getManyAndCount();
-      }
-    } else {
-      const where =
-        filter === 'questions'
-          ? { visibility: 'visible' as const, kind: 'question' as const }
-          : filter === 'experiences'
-            ? { visibility: 'visible' as const, kind: 'experience' as const }
-            : { visibility: 'visible' as const };
-      [rows, total] = await this.posts.findAndCount({
-        where,
-        relations: ['author', 'product'],
-        order: { createdAt: 'DESC', id: 'DESC' },
-        skip: offset,
-        take: limit,
+    if (tag) {
+      qb.andWhere('LOWER(p.tags) LIKE :tagPattern', {
+        tagPattern: `%${tag.toLowerCase()}%`,
       });
     }
 
+    if (productId) {
+      qb.andWhere('p.productId = :productId', { productId });
+    }
+
+    if (query) {
+      qb.andWhere(
+        '(LOWER(p.title) LIKE :q OR LOWER(p.body) LIKE :q OR LOWER(p.tags) LIKE :q)',
+        { q: `%${query.toLowerCase()}%` },
+      );
+    }
+
+    if (sort === 'top') {
+      const reactionCountSub = qb
+        .subQuery()
+        .select('COUNT(*)')
+        .from(PostReaction, 'rc')
+        .where('rc.postId = p.id')
+        .getQuery();
+      qb.addSelect(`(${reactionCountSub})`, 'reaction_rank')
+        .orderBy('reaction_rank', 'DESC')
+        .addOrderBy('p.createdAt', 'DESC');
+    } else {
+      qb.orderBy('p.createdAt', 'DESC').addOrderBy('p.id', 'DESC');
+    }
+
+    qb.skip(skip).take(limit);
+
+    const [rows, total] = await qb.getManyAndCount();
     const postIds = rows.map((r) => r.id);
-    const [engagementMap, counts, filteredProduct, userReactions] = await Promise.all([
+
+    const [engagementMap, counts, topTags, likedRows, filteredProduct] = await Promise.all([
       this.loadEngagementForPosts(postIds),
       this.loadKindCounts(),
+      this.loadTopTags(10),
+      options.userId && postIds.length > 0
+        ? this.reactions.find({
+            where: { userId: options.userId, postId: In(postIds) },
+            select: ['postId'],
+          })
+        : Promise.resolve([]),
       productId
         ? this.products.findOne({
             where: { id: productId },
             select: ['id', 'name', 'brand'],
           })
         : Promise.resolve(null),
-      opts.userId && postIds.length > 0 && typeof this.reactions.find === 'function'
-        ? this.reactions.find({
-            where: { userId: opts.userId, postId: In(postIds) },
-            select: ['postId'],
-          })
-        : Promise.resolve([]),
     ]);
 
-    const likedSet = new Set((userReactions || []).map((r: any) => r.postId));
-
-    const tagCounts = new Map<string, number>();
-    for (const p of rows) {
-      for (const t of (p.tags || '').split(', ').filter(Boolean)) {
-        tagCounts.set(t, (tagCounts.get(t) || 0) + 1);
-      }
-    }
-    const topTags = Array.from(tagCounts.entries())
-      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-      .slice(0, 8)
-      .map(([name, count]) => ({ name, count }));
-
+    const likedSet = new Set((likedRows || []).map((r) => r.postId));
     const totalPages = Math.max(1, Math.ceil(total / limit));
     const hasNextPage = page < totalPages;
     const hasPrevPage = page > 1;
 
     return {
       posts: rows.map((p) => {
-        const eng = engagementMap.get(p.id) || {
-          reactionCount: 0,
-          commentCount: 0,
-          hasExpertReply: false,
-        };
-        return this.card(p, { ...eng, likedByMe: likedSet.has(p.id) });
+        const eng = engagementMap.get(p.id);
+        return this.card(p, {
+          reactionCount: eng?.reactionCount ?? 0,
+          commentCount: eng?.commentCount ?? 0,
+          hasExpertReply: eng?.hasExpertReply ?? false,
+          likedByMe: likedSet.has(p.id),
+        });
       }),
       total,
       page,
@@ -693,8 +670,12 @@ export class CommunityService {
     );
   }
 
-  // Feature N5: Toggle idempotent post like for consumers
-  async react(id: number, session: SessionUser, action: unknown) {
+  // Feature N5: Toggle idempotent post like for consumers and return updated engagement state
+  async react(
+    id: number,
+    session: SessionUser,
+    action: unknown,
+  ): Promise<{ liked: boolean; reactionCount: number }> {
     const user = await this.member(session, true);
     await this.visible(id);
     if (action === 'remove') {
@@ -709,6 +690,11 @@ export class CommunityService {
     } else {
       throw new BadRequestException('Invalid reaction');
     }
+    const reactionCount = await this.reactions.countBy({ postId: id });
+    return {
+      liked: action === 'add',
+      reactionCount,
+    };
   }
 
   // Feature N5: Question author marks question resolved
@@ -718,111 +704,49 @@ export class CommunityService {
     if (post.userId !== user.id || post.kind !== 'question') {
       throw new ForbiddenException('Only the question author can resolve it');
     }
-    await this.posts.update(
-      { id, userId: user.id, kind: 'question', visibility: 'visible' },
-      { resolved: true },
-    );
+    await this.posts.update({ id, userId: user.id }, { resolved: true });
   }
 
-  // Feature N5: Author or admin hides their own post
+  // Feature N5: Author or admin soft-hides a post
   async deletePost(id: number, session: SessionUser) {
     const user = await this.member(session);
     const post = await this.visible(id);
     if (post.userId !== user.id && user.role !== 'admin') {
-      throw new ForbiddenException('Only the post author or an administrator can remove this post');
+      throw new ForbiddenException('Not allowed to remove this post');
     }
     await this.posts.update({ id }, { visibility: 'hidden' });
   }
 
-  // Feature N5: Author or admin hides their own comment
+  // Feature N5: Author or admin soft-hides a comment
   async deleteComment(postId: number, commentId: number, session: SessionUser) {
     const user = await this.member(session);
-    await this.visible(postId);
     const comment = await this.comments.findOne({
       where: { id: commentId, postId, visibility: 'visible' },
-      select: ['id', 'postId', 'userId', 'visibility'],
+      select: ['id', 'postId', 'userId'],
     });
     if (!comment) throw new NotFoundException('Reply not found');
     if (comment.userId !== user.id && user.role !== 'admin') {
-      throw new ForbiddenException('Only the reply author or an administrator can remove this reply');
+      throw new ForbiddenException('Not allowed to remove this reply');
     }
     await this.comments.update({ id: commentId, postId }, { visibility: 'hidden' });
   }
 
-  // Feature N5: Paginated unanswered questions queue for verified inspectors
-  async expertQueue(session: SessionUser, rawPage = 1, rawLimit = 10) {
-    if (!isExpert(await this.member(session))) {
-      throw new ForbiddenException('Verified inspectors only');
-    }
-    const page = Math.max(1, Math.min(10000, Math.floor(Number(rawPage) || 1)));
-    const limit = Math.max(1, Math.min(50, Math.floor(Number(rawLimit) || 10)));
-    const offset = (page - 1) * limit;
-
-    const [rows, total] = await this.posts
-      .createQueryBuilder('p')
-      .leftJoin('p.author', 'author')
-      .leftJoin('p.product', 'product')
-      .select(POST_SELECT_COLUMNS)
-      .where('p.kind = :kind AND p.visibility = :visibility AND p.resolved = :resolved', {
-        kind: 'question',
-        visibility: 'visible',
-        resolved: false,
-      })
-      .andWhere(
-        (q) =>
-          'NOT EXISTS ' +
-          q
-            .subQuery()
-            .select('1')
-            .from(PostComment, 'c')
-            .innerJoin('c.author', 'u')
-            .where(
-              'c.postId = p.id AND c.visibility = :visibility AND u.role = :expertRole AND u.isVerified = :verified',
-            )
-            .getQuery(),
-      )
-      .setParameters({ expertRole: 'inspector', verified: true })
-      .orderBy('p.createdAt', 'ASC')
-      .addOrderBy('p.id', 'ASC')
-      .skip(offset)
-      .take(limit)
-      .getManyAndCount();
-
-    const engagementMap = await this.loadEngagementForPosts(rows.map((r) => r.id));
-    const totalPages = Math.max(1, Math.ceil(total / limit));
-
-    return {
-      posts: rows.map((p) => this.card(p, engagementMap.get(p.id))),
-      total,
-      page,
-      limit,
-      totalPages,
-      hasNextPage: page < totalPages,
-      hasPrevPage: page > 1,
-    };
-  }
-
-  // Feature N5 -> F12: Flag post or comment for admin moderation
-  async flag(id: number, session: SessionUser, commentKey: number, reason: unknown) {
+  // Feature N5 & F12: Report a post or comment for admin moderation
+  async flag(postId: number, session: SessionUser, commentKey: number, reason: unknown) {
     const user = await this.member(session);
-    await this.visible(id);
-    if (!Number.isSafeInteger(commentKey) || commentKey < 0) {
-      throw new BadRequestException('Invalid comment');
-    }
-    if (
-      commentKey &&
-      !(await this.comments.findOne({
-        where: { id: commentKey, postId: id, visibility: 'visible' },
+    await this.visible(postId);
+    if (commentKey !== 0) {
+      const comment = await this.comments.findOne({
+        where: { id: commentKey, postId, visibility: 'visible' },
         select: ['id'],
-      }))
-    ) {
-      throw new NotFoundException('Comment not found');
+      });
+      if (!comment) throw new NotFoundException('Reply not found');
     }
     await this.flags
       .createQueryBuilder()
       .insert()
       .values({
-        postId: id,
+        postId,
         commentKey,
         userId: user.id,
         reason: cleanText(reason, 5, 500),
@@ -832,154 +756,274 @@ export class CommunityService {
       .execute();
   }
 
-  // Feature F12 & N5: Paginated admin moderation queue with hydrated target excerpts
-  async moderationQueue(
-    session: SessionUser,
-    rawStatus = 'pending',
-    rawPage = 1,
-    rawLimit = 10,
-  ) {
-    if ((await this.member(session)).role !== 'admin') {
-      throw new ForbiddenException('Admins only');
-    }
-    const status =
-      rawStatus === 'resolved' || rawStatus === 'dismissed' || rawStatus === 'all'
-        ? rawStatus
-        : 'pending';
-    const page = Math.max(1, Math.min(10000, Math.floor(Number(rawPage) || 1)));
-    const limit = Math.max(1, Math.min(50, Math.floor(Number(rawLimit) || 10)));
-    const offset = (page - 1) * limit;
-
-    const where = status === 'all' ? {} : { status };
-    const [rows, total] = await this.flags.findAndCount({
-      where,
-      order: { createdAt: 'ASC', id: 'ASC' },
-      skip: offset,
-      take: limit,
-    });
-
-    const postIds = Array.from(new Set(rows.map((f) => f.postId)));
-    const commentIds = Array.from(
-      new Set(rows.filter((f) => f.commentKey > 0).map((f) => f.commentKey)),
-    );
-    const reporterIds = Array.from(new Set(rows.map((f) => f.userId)));
-
-    const [postRows, commentRows, reporterRows, statusRaw] = await Promise.all([
-      postIds.length
-        ? this.posts.find({
-            where: { id: In(postIds) },
-            select: ['id', 'title', 'body', 'kind', 'visibility'],
-          })
-        : Promise.resolve([]),
-      commentIds.length
-        ? this.comments.find({
-            where: { id: In(commentIds) },
-            select: ['id', 'postId', 'body', 'visibility'],
-          })
-        : Promise.resolve([]),
-      reporterIds.length
-        ? this.users.find({
-            where: { id: In(reporterIds) },
-            select: ['id', 'name', 'role'],
-          })
-        : Promise.resolve([]),
-      typeof this.flags.createQueryBuilder === 'function'
-        ? this.flags
-            .createQueryBuilder('f')
-            .select('f.status', 'status')
-            .addSelect('COUNT(*)', 'cnt')
-            .groupBy('f.status')
-            .getRawMany()
-        : Promise.resolve([]),
-    ]);
-
-    const postMap = new Map(postRows.map((p) => [p.id, p]));
-    const commentMap = new Map(commentRows.map((c) => [c.id, c]));
-    const reporterMap = new Map(reporterRows.map((u) => [u.id, u]));
-
-    const counts = { pending: 0, resolved: 0, dismissed: 0, all: 0 };
-    for (const row of statusRaw || []) {
-      const cnt = Number(row.cnt) || 0;
-      if (row.status === 'pending') counts.pending = cnt;
-      if (row.status === 'resolved') counts.resolved = cnt;
-      if (row.status === 'dismissed') counts.dismissed = cnt;
-      counts.all += cnt;
+  // Feature N5: Verified inspector queue of unresolved questions awaiting expert reply
+  async expertQueue(session: SessionUser, rawPage = 1, rawLimit = 10) {
+    const user = await this.member(session);
+    if (!isExpert(user)) {
+      throw new ForbiddenException('Verified inspectors only');
     }
 
+    const page = Math.max(1, Math.floor(Number(rawPage) || 1));
+    const limit = Math.min(25, Math.max(1, Math.floor(Number(rawLimit) || 10)));
+    const skip = (page - 1) * limit;
+
+    const qb = this.posts
+      .createQueryBuilder('p')
+      .leftJoin('p.author', 'author')
+      .leftJoin('p.product', 'product')
+      .select(POST_SELECT_COLUMNS)
+      .where('p.visibility = :visibility AND p.kind = :kind AND p.resolved = :resolved', {
+        visibility: 'visible',
+        kind: 'question',
+        resolved: false,
+      })
+      .andWhere((sub) => {
+        const sq = sub
+          .subQuery()
+          .select('1')
+          .from(PostComment, 'c')
+          .innerJoin('c.author', 'u')
+          .where('c.postId = p.id AND c.visibility = :cVis AND u.role = :expRole AND u.isVerified = :expVer')
+          .getQuery();
+        return `NOT EXISTS ${sq}`;
+      })
+      .setParameters({ cVis: 'visible', expRole: 'inspector', expVer: true })
+      .orderBy('p.createdAt', 'ASC')
+      .addOrderBy('p.id', 'ASC')
+      .skip(skip)
+      .take(limit);
+
+    const [questions, total] = await qb.getManyAndCount();
+    const postIds = questions.map((q) => q.id);
+    const engagementMap = await this.loadEngagementForPosts(postIds);
     const totalPages = Math.max(1, Math.ceil(total / limit));
 
     return {
-      flags: rows.map((f) => {
-        const post = postMap.get(f.postId);
-        const comment = f.commentKey > 0 ? commentMap.get(f.commentKey) : undefined;
-        const reporter = reporterMap.get(f.userId);
-        const isComment = f.commentKey > 0;
-        const targetVisibility = isComment
-          ? comment?.visibility || 'hidden'
-          : post?.visibility || 'hidden';
-
-        return {
-          id: f.id,
-          postId: f.postId,
-          commentKey: f.commentKey,
-          isComment,
-          reason: f.reason,
-          status: f.status,
-          createdAt: formatShortDate(f.createdAt),
-          reporterName: reporter?.name || `Member #${f.userId}`,
-          postTitle: post?.title || `Post #${f.postId}`,
-          targetExcerpt: isComment
-            ? buildExcerpt(comment?.body || 'Reply unavailable', 180)
-            : buildExcerpt(post?.body || 'Post unavailable', 180),
-          targetVisibility,
-          isHidden: targetVisibility === 'hidden',
-          isPending: f.status === 'pending',
-        };
+      posts: questions.map((q) => {
+        const eng = engagementMap.get(q.id);
+        return this.card(q, {
+          reactionCount: eng?.reactionCount ?? 0,
+          commentCount: eng?.commentCount ?? 0,
+          hasExpertReply: false,
+        });
       }),
-      selectedStatus: status,
-      counts,
       total,
       page,
       limit,
       totalPages,
       hasNextPage: page < totalPages,
       hasPrevPage: page > 1,
+      next: page < totalPages ? page + 1 : null,
+      previous: page > 1 ? page - 1 : null,
     };
   }
 
-  // Feature F12 & N5: Hide/restore flagged post or comment, or dismiss flag
-  async moderateFlag(flagId: number, session: SessionUser, dto: ModerateContentDto) {
-    if ((await this.member(session)).role !== 'admin') {
+  // Feature F12: Admin moderation queue for flagged community posts and comments
+  async moderationQueue(
+    session: SessionUser,
+    rawStatus = 'pending',
+    rawPage = 1,
+    rawLimit = 10,
+  ) {
+    const user = await this.member(session);
+    if (user.role !== 'admin') {
       throw new ForbiddenException('Admins only');
     }
-    const flag = await this.flags.findOne({ where: { id: flagId } });
-    if (!flag) throw new NotFoundException('Flag not found');
 
-    if (dto.action === 'dismiss') {
-      await this.flags.update({ id: flag.id }, { status: 'dismissed' });
-      return { postId: flag.postId, commentKey: flag.commentKey, action: 'dismiss' };
-    }
+    const selectedStatus =
+      rawStatus === 'resolved' || rawStatus === 'dismissed' || rawStatus === 'all'
+        ? rawStatus
+        : 'pending';
+    const page = Math.max(1, Math.floor(Number(rawPage) || 1));
+    const limit = Math.min(25, Math.max(1, Math.floor(Number(rawLimit) || 10)));
+    const skip = (page - 1) * limit;
 
-    const nextVisibility = dto.action === 'hide' ? 'hidden' : 'visible';
-    if (flag.commentKey > 0) {
-      await this.comments.update(
-        { id: flag.commentKey, postId: flag.postId },
-        { visibility: nextVisibility },
-      );
+    const whereClause =
+      selectedStatus === 'all' ? {} : { status: selectedStatus as 'pending' | 'resolved' | 'dismissed' };
+
+    const [flagRows, total] = await this.flags.findAndCount({
+      where: whereClause,
+      order: { createdAt: 'DESC', id: 'DESC' },
+      skip,
+      take: limit,
+    });
+
+    const counts = { pending: 0, resolved: 0, dismissed: 0, all: 0 };
+    if (typeof this.flags.createQueryBuilder === 'function') {
+      const grouped = await this.flags
+        .createQueryBuilder('f')
+        .select('f.status', 'status')
+        .addSelect('COUNT(*)', 'cnt')
+        .groupBy('f.status')
+        .getRawMany();
+      for (const row of grouped || []) {
+        const cnt = Number(row.cnt) || 0;
+        if (row.status === 'pending') counts.pending += cnt;
+        else if (row.status === 'resolved') counts.resolved += cnt;
+        else if (row.status === 'dismissed') counts.dismissed += cnt;
+      }
+      counts.all = counts.pending + counts.resolved + counts.dismissed;
     } else {
-      await this.posts.update({ id: flag.postId }, { visibility: nextVisibility });
+      counts.pending = selectedStatus === 'pending' ? total : 0;
+      counts.all = total;
     }
 
-    await this.flags.update(
-      { postId: flag.postId, commentKey: flag.commentKey },
-      { status: 'resolved' },
-    );
+    if (flagRows.length === 0) {
+      return {
+        flags: [],
+        selectedStatus,
+        counts,
+        total,
+        page,
+        limit,
+        totalPages: Math.max(1, Math.ceil(total / limit)),
+        hasNextPage: false,
+        hasPrevPage: page > 1,
+        next: null,
+        previous: page > 1 ? page - 1 : null,
+      };
+    }
+
+    const postIds = Array.from(new Set(flagRows.map((f) => f.postId)));
+    const commentIds = Array.from(new Set(flagRows.map((f) => f.commentKey).filter((k) => k > 0)));
+    const reporterIds = Array.from(new Set(flagRows.map((f) => f.userId)));
+
+    const [postRows, commentRows, reporterRows] = await Promise.all([
+      this.posts.find({
+        where: { id: In(postIds) },
+        relations: ['author'],
+        select: {
+          id: true,
+          userId: true,
+          title: true,
+          body: true,
+          visibility: true,
+          kind: true,
+          author: { id: true, name: true },
+        },
+      }),
+      commentIds.length > 0
+        ? this.comments.find({
+            where: { id: In(commentIds) },
+            relations: ['author'],
+            select: {
+              id: true,
+              postId: true,
+              userId: true,
+              body: true,
+              visibility: true,
+              author: { id: true, name: true },
+            },
+          })
+        : Promise.resolve([]),
+      this.users.find({
+        where: { id: In(reporterIds) },
+        select: ['id', 'name', 'role'],
+      }),
+    ]);
+
+    const postMap = new Map(postRows.map((p) => [p.id, p]));
+    const commentMap = new Map(commentRows.map((c) => [c.id, c]));
+    const reporterMap = new Map(reporterRows.map((u) => [u.id, u]));
+
+    const enrichedFlags = flagRows.map((flag) => {
+      const post = postMap.get(flag.postId);
+      const comment = flag.commentKey > 0 ? commentMap.get(flag.commentKey) : undefined;
+      const reporter = reporterMap.get(flag.userId);
+      const isCommentFlag = flag.commentKey > 0;
+      const targetVisibility = isCommentFlag
+        ? comment?.visibility || 'hidden'
+        : post?.visibility || 'hidden';
+
+      return {
+        id: flag.id,
+        postId: flag.postId,
+        commentKey: flag.commentKey,
+        isCommentFlag,
+        reason: flag.reason,
+        status: flag.status,
+        createdAt: formatShortDate(flag.createdAt),
+        reporterName: reporter?.name || 'Community member',
+        postTitle: post?.title || `Post #${flag.postId}`,
+        targetAuthorName: isCommentFlag
+          ? comment?.author?.name || 'Member'
+          : post?.author?.name || 'Member',
+        targetSnippet: buildExcerpt(
+          isCommentFlag ? comment?.body || '(Reply unavailable)' : post?.body || '',
+          180,
+        ),
+        targetVisibility,
+        isHidden: targetVisibility === 'hidden',
+      };
+    });
+
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+    const hasNextPage = page < totalPages;
+    const hasPrevPage = page > 1;
+
+    return {
+      flags: enrichedFlags,
+      selectedStatus,
+      counts,
+      total,
+      page,
+      limit,
+      totalPages,
+      hasNextPage,
+      hasPrevPage,
+      next: hasNextPage ? page + 1 : null,
+      previous: hasPrevPage ? page - 1 : null,
+    };
+  }
+
+  // Feature F12: Admin resolves or dismisses a flagged community post/comment
+  async moderateFlag(flagId: number, session: SessionUser, dto: ModerateContentDto) {
+    const user = await this.member(session);
+    if (user.role !== 'admin') {
+      throw new ForbiddenException('Admins only');
+    }
+
+    const flag = await this.flags.findOne({ where: { id: flagId } });
+    if (!flag) {
+      throw new NotFoundException('Content flag not found');
+    }
+
+    if (dto.action === 'hide') {
+      if (flag.commentKey > 0) {
+        await this.comments.update(
+          { id: flag.commentKey, postId: flag.postId },
+          { visibility: 'hidden' },
+        );
+      } else {
+        await this.posts.update({ id: flag.postId }, { visibility: 'hidden' });
+      }
+      await this.flags.update(
+        { postId: flag.postId, commentKey: flag.commentKey },
+        { status: 'resolved' },
+      );
+    } else if (dto.action === 'restore') {
+      if (flag.commentKey > 0) {
+        await this.comments.update(
+          { id: flag.commentKey, postId: flag.postId },
+          { visibility: 'visible' },
+        );
+      } else {
+        await this.posts.update({ id: flag.postId }, { visibility: 'visible' });
+      }
+      await this.flags.update(
+        { postId: flag.postId, commentKey: flag.commentKey },
+        { status: 'resolved' },
+      );
+    } else if (dto.action === 'dismiss') {
+      await this.flags.update({ id: flag.id }, { status: 'dismissed' });
+    } else {
+      throw new BadRequestException('Invalid moderation action');
+    }
 
     return {
       postId: flag.postId,
       commentKey: flag.commentKey,
       action: dto.action,
-      visibility: nextVisibility,
     };
   }
 }

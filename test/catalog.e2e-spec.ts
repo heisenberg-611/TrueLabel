@@ -217,6 +217,7 @@ describe('Food Catalog, Ingredient Analysis & Food Comparison (E2E Integration T
 
     expect(response.text).toContain('Scan a food barcode');
     expect(response.text).toContain('OCR Extraction Telemetry');
+    expect(response.text).toContain('/js/truelabel-barcode-decoder.js');
     expect(response.text).toContain('/js/truelabel-barcode-scanner.js');
     expect(response.text).toContain('scanner-manual-form');
   });

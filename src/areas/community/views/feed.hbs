@@ -152,23 +152,26 @@
       {{#if posts.length}}
         <div class="space-y-3">
           {{#each posts}}
-            <article id="post-{{id}}" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 rounded-xl overflow-hidden flex transition-colors">
+            <article id="post-{{id}}" class="scroll-mt-24 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 rounded-xl overflow-hidden flex transition-colors">
 
               <!-- Left Upvote Rail -->
               <div class="w-14 shrink-0 bg-slate-50/80 dark:bg-slate-950/60 border-r border-slate-100 dark:border-slate-800 flex flex-col items-center justify-start py-3.5 px-1 gap-1">
                 {{#if (eq ../user.role 'consumer')}}
-                  <form method="post" action="/community/posts/{{id}}/reaction" class="flex flex-col items-center">
+                  <form method="post" action="/community/posts/{{id}}/reaction" data-optimistic-reaction="post-{{id}}" class="flex flex-col items-center">
                     <input type="hidden" name="_csrf" value="{{../csrfToken}}">
                     <input type="hidden" name="returnTo" value="{{../currentFeedUrl}}#post-{{id}}">
                     <button
                       type="submit"
                       name="action"
                       value="{{#if likedByMe}}remove{{else}}add{{/if}}"
+                      data-reaction-variant="rail"
+                      data-liked="{{#if likedByMe}}true{{else}}false{{/if}}"
+                      aria-pressed="{{#if likedByMe}}true{{else}}false{{/if}}"
                       aria-label="{{#if likedByMe}}Remove like from {{title}}{{else}}Like {{title}}{{/if}}"
                       class="min-h-[44px] min-w-[44px] flex flex-col items-center justify-center rounded-lg transition-colors {{#if likedByMe}}text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60{{else}}text-slate-500 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-800 hover:text-emerald-700 dark:hover:text-emerald-400{{/if}}"
                     >
                       <svg class="w-4 h-4" fill="{{#if likedByMe}}currentColor{{else}}none{{/if}}" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M5 15l7-7 7 7"/></svg>
-                      <span class="font-mono font-tabular text-xs font-bold">{{reactionCount}}</span>
+                      <span data-reaction-count="post-{{id}}" class="font-mono font-tabular text-xs font-bold">{{reactionCount}}</span>
                     </button>
                   </form>
                 {{else}}

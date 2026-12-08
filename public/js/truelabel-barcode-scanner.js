@@ -1,8 +1,10 @@
 /**
- * TrueLabel Public Camera OCR Barcode Scanner
- * Uses Tesseract.js OCR (plus native BarcodeDetector when available) to extract
- * EAN-13 / UPC-A / EAN-8 / GTIN-14 barcode digits from camera frames or uploaded
- * photos, validates GS1 check digits, and navigates to the food catalog record.
+ * TrueLabel Public Camera & Photo Barcode Scanner
+ * Combines:
+ *  1) Zero-dependency local 1D scanline decoder (TrueLabelBarcodeDecoder: EAN-13/UPC-A/EAN-8/Code-128)
+ *  2) Browser-native BarcodeDetector when available
+ *  3) Tesseract.js OCR printed-digit fallback (cropped digit band + full frame)
+ * Validates GS1 check digits and queries /catalog/api/barcode/:code.
  */
 (function () {
   'use strict';
@@ -11,7 +13,7 @@
     'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
   var RECENT_SCANS_KEY = 'truelabel_recent_scans_v1';
   var OCR_LOOP_INTERVAL_MS = 950;
-  var BARCODE_LOOP_INTERVAL_MS = 220;
+  var BARCODE_LOOP_INTERVAL_MS = 180;
   var COOLDOWN_MS = 3000;
 
   var els = {
@@ -61,6 +63,7 @@
     ocrWorker: null,
     ocrLoadingPromise: null,
     ocrBusy: false,
+    ocrFailed: false,
     barcodeDetector: null,
     ocrTimer: null,
     barcodeTimer: null,
@@ -68,6 +71,18 @@
     lastLookupAt: 0,
     redirectTimer: null,
   };
+
+  function getEngineMode() {
+    return els.engineMode ? els.engineMode.value || 'auto' : 'auto';
+  }
+
+  function shouldUseBarcodeBars() {
+    return getEngineMode() !== 'ocr';
+  }
+
+  function shouldUseOcr() {
+    return getEngineMode() !== 'barcode';
+  }
 
   // --- Pure Barcode Extraction & GS1 Validation (mirrors BarcodeOcrParser) ---
 
@@ -162,6 +177,13 @@
     }
   }
 
+  function activeScanHudLabel() {
+    var mode = getEngineMode();
+    if (mode === 'barcode') return 'Barcode bar scan';
+    if (mode === 'ocr') return 'OCR digit scan';
+    return 'Barcode + OCR scan';
+  }
+
   function setReticleState(mode, hudLabel) {
     if (!els.reticleBox) return;
     els.reticleBox.classList.remove('is-scanning', 'is-locked', 'is-ocr-pulse');
@@ -169,7 +191,7 @@
     if (mode === 'scanning') {
       els.reticleBox.classList.add('is-scanning');
       if (els.liveHudDot) els.liveHudDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-ping';
-      if (els.liveHudText) els.liveHudText.textContent = hudLabel || 'OCR scanning';
+      if (els.liveHudText) els.liveHudText.textContent = hudLabel || activeScanHudLabel();
       if (els.reticleHint) els.reticleHint.textContent = 'Align barcode bars and digits inside the frame';
     } else if (mode === 'locked') {
       els.reticleBox.classList.add('is-locked');
@@ -178,7 +200,7 @@
       if (els.reticleHint) els.reticleHint.textContent = hudLabel || 'Barcode captured';
       window.setTimeout(function () {
         if (state.isScanning && els.reticleBox) {
-          setReticleState('scanning', 'OCR scanning');
+          setReticleState('scanning', activeScanHudLabel());
         }
       }, 1400);
     } else {
@@ -190,7 +212,6 @@
   function pulseOcrReticle() {
     if (!els.reticleBox) return;
     els.reticleBox.classList.remove('is-ocr-pulse');
-    // Force reflow so rapid consecutive OCR frames retrigger the pulse cleanly
     void els.reticleBox.offsetWidth;
     els.reticleBox.classList.add('is-ocr-pulse');
   }
@@ -256,7 +277,98 @@
     }
   }
 
-  // --- Tesseract.js Lazy Loader & Image Preprocessing ---
+  // --- Canvas Drawing (White Quiet Zone) & Contrast Preprocessing ---
+
+  /**
+   * Draw source region onto targetCanvas over a crisp #FFFFFF backdrop with quiet-zone margin.
+   * Ensures transparent PNG/SVG barcodes never turn black-on-black and always have quiet zones.
+   */
+  function drawPaddedWhiteCanvas(source, sx, sy, sw, sh, targetCanvas, dw, dh, pad) {
+    var margin = typeof pad === 'number' ? pad : 24;
+    var w = dw + margin * 2;
+    var h = dh + margin * 2;
+    targetCanvas.width = w;
+    targetCanvas.height = h;
+    var ctx = targetCanvas.getContext('2d', { willReadFrequently: true });
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(source, sx, sy, sw, sh, margin, margin, dw, dh);
+    return { canvas: targetCanvas, ctx: ctx, width: w, height: h };
+  }
+
+  /**
+   * Preprocess a canvas region into crisp high-contrast grayscale (composited over white) for digit OCR.
+   */
+  function applyBarcodeContrastPreprocess(ctx, width, height) {
+    var imgData = ctx.getImageData(0, 0, width, height);
+    var data = imgData.data;
+    var contrast = 1.65;
+    var intercept = 128 * (1 - contrast);
+
+    for (var i = 0; i < data.length; i += 4) {
+      var alpha = data[i + 3] / 255;
+      var r = data[i] * alpha + 255 * (1 - alpha);
+      var g = data[i + 1] * alpha + 255 * (1 - alpha);
+      var b = data[i + 2] * alpha + 255 * (1 - alpha);
+      var lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      var adjusted = lum * contrast + intercept;
+      if (adjusted < 0) adjusted = 0;
+      else if (adjusted > 255) adjusted = 255;
+      data[i] = adjusted;
+      data[i + 1] = adjusted;
+      data[i + 2] = adjusted;
+      data[i + 3] = 255;
+    }
+    ctx.putImageData(imgData, 0, 0);
+  }
+
+  function captureVideoRoiFrame() {
+    var video = els.video;
+    if (!video || !video.videoWidth || !video.videoHeight || !els.roiCanvas) return null;
+
+    var vw = video.videoWidth;
+    var vh = video.videoHeight;
+
+    // Match the centered visual reticle proportions (~82% width, ~36% height)
+    var sx = Math.floor(vw * 0.09);
+    var sy = Math.floor(vh * 0.32);
+    var sw = Math.floor(vw * 0.82);
+    var sh = Math.floor(vh * 0.36);
+
+    var scale = sw < 640 ? 2 : 1.5;
+    var dw = Math.round(sw * scale);
+    var dh = Math.round(sh * scale);
+
+    return drawPaddedWhiteCanvas(video, sx, sy, sw, sh, els.roiCanvas, dw, dh, 20);
+  }
+
+  function createLowerDigitBandCanvas(sourceCanvas) {
+    if (!sourceCanvas || sourceCanvas.width < 40 || sourceCanvas.height < 40) return null;
+    var crop = document.createElement('canvas');
+    var sy = Math.floor(sourceCanvas.height * 0.48);
+    var sh = Math.max(24, sourceCanvas.height - sy);
+    var pad = 16;
+    crop.width = sourceCanvas.width + pad * 2;
+    crop.height = sh + pad * 2;
+    var ctx = crop.getContext('2d', { willReadFrequently: true });
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, crop.width, crop.height);
+    ctx.drawImage(
+      sourceCanvas,
+      0,
+      sy,
+      sourceCanvas.width,
+      sh,
+      pad,
+      pad,
+      sourceCanvas.width,
+      sh,
+    );
+    applyBarcodeContrastPreprocess(ctx, crop.width, crop.height);
+    return crop;
+  }
+
+  // --- Tesseract.js Lazy Loader ---
 
   function loadScriptOnce(src) {
     return new Promise(function (resolve, reject) {
@@ -280,7 +392,7 @@
         resolve(window.Tesseract);
       };
       script.onerror = function () {
-        reject(new Error('Could not load Tesseract OCR library. Check your internet connection or enter digits manually.'));
+        reject(new Error('Could not load Tesseract OCR library. Local barcode bar scanning remains active.'));
       };
       document.head.appendChild(script);
     });
@@ -294,8 +406,9 @@
       return state.ocrLoadingPromise;
     }
 
-    setStatus('Loading OCR engine...', 'busy');
-    if (els.ocrEngineBadge) els.ocrEngineBadge.textContent = 'Loading Tesseract OCR...';
+    if (els.ocrEngineBadge && !shouldUseBarcodeBars()) {
+      els.ocrEngineBadge.textContent = 'Loading Tesseract OCR...';
+    }
 
     state.ocrLoadingPromise = loadScriptOnce(TESSERACT_CDN)
       .then(function (Tesseract) {
@@ -320,64 +433,17 @@
           .then(function () {
             state.ocrWorker = worker;
             state.ocrLoadingPromise = null;
+            state.ocrFailed = false;
             return worker;
           });
       })
       .catch(function (err) {
         state.ocrLoadingPromise = null;
+        state.ocrFailed = true;
         throw err;
       });
 
     return state.ocrLoadingPromise;
-  }
-
-  /**
-   * Preprocess a canvas region into crisp high-contrast grayscale for barcode digit OCR.
-   */
-  function applyBarcodeContrastPreprocess(ctx, width, height) {
-    var imgData = ctx.getImageData(0, 0, width, height);
-    var data = imgData.data;
-    var contrast = 1.55;
-    var intercept = 128 * (1 - contrast);
-
-    for (var i = 0; i < data.length; i += 4) {
-      // BT.709 luminance
-      var lum = 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
-      var adjusted = lum * contrast + intercept;
-      if (adjusted < 0) adjusted = 0;
-      else if (adjusted > 255) adjusted = 255;
-      data[i] = adjusted;
-      data[i + 1] = adjusted;
-      data[i + 2] = adjusted;
-    }
-    ctx.putImageData(imgData, 0, 0);
-  }
-
-  function captureVideoRoiCanvas() {
-    var video = els.video;
-    if (!video || !video.videoWidth || !video.videoHeight) return null;
-
-    var vw = video.videoWidth;
-    var vh = video.videoHeight;
-
-    // Match the centered visual reticle proportions (~82% width, ~36% height)
-    var sx = Math.floor(vw * 0.09);
-    var sy = Math.floor(vh * 0.32);
-    var sw = Math.floor(vw * 0.82);
-    var sh = Math.floor(vh * 0.36);
-
-    // Upscale narrow frames for sharper digit OCR
-    var scale = sw < 640 ? 2 : 1.5;
-    var dw = Math.round(sw * scale);
-    var dh = Math.round(sh * scale);
-
-    var canvas = els.roiCanvas;
-    canvas.width = dw;
-    canvas.height = dh;
-    var ctx = canvas.getContext('2d', { willReadFrequently: true });
-    ctx.drawImage(video, sx, sy, sw, sh, 0, 0, dw, dh);
-    applyBarcodeContrastPreprocess(ctx, dw, dh);
-    return canvas;
   }
 
   function runOcrOnCanvas(canvas, psmMode) {
@@ -393,7 +459,7 @@
     });
   }
 
-  // --- Native BarcodeDetector (optional fast path alongside OCR) ---
+  // --- Barcode Bar Decoders (Pure-JS Scanline + Native BarcodeDetector) ---
 
   function initBarcodeDetector() {
     if (state.barcodeDetector) return state.barcodeDetector;
@@ -409,8 +475,28 @@
     return state.barcodeDetector;
   }
 
+  function runLocalBarcodeDecoder(ctx, width, height) {
+    if (!shouldUseBarcodeBars()) return null;
+    if (!window.TrueLabelBarcodeDecoder || typeof window.TrueLabelBarcodeDecoder.decodeFromImageData !== 'function') {
+      return null;
+    }
+    try {
+      var imgData = ctx.getImageData(0, 0, width, height);
+      var hit = window.TrueLabelBarcodeDecoder.decodeFromImageData(imgData);
+      if (hit && hit.barcode) {
+        return {
+          barcode: hit.barcode,
+          format: hit.format || detectFormat(hit.barcode),
+          gs1Valid: Boolean(hit.gs1Valid),
+          engine: 'Local Barcode (' + (hit.format || '1D') + ')',
+        };
+      }
+    } catch (e) {}
+    return null;
+  }
+
   function runNativeBarcodeDetect(source) {
-    if (els.engineMode && els.engineMode.value === 'ocr') {
+    if (!shouldUseBarcodeBars()) {
       return Promise.resolve(null);
     }
     var detector = initBarcodeDetector();
@@ -423,7 +509,12 @@
         for (var i = 0; i < codes.length; i++) {
           var norm = normalizeBarcode(codes[i].rawValue || '');
           if (norm.length >= 6) {
-            return norm;
+            return {
+              barcode: norm,
+              format: detectFormat(norm),
+              gs1Valid: isValidGs1CheckDigit(norm),
+              engine: 'Native BarcodeDetector',
+            };
           }
         }
         return null;
@@ -431,6 +522,17 @@
       .catch(function () {
         return null;
       });
+  }
+
+  function detectBarcodeBarsFromCanvas(frame) {
+    if (!shouldUseBarcodeBars() || !frame) {
+      return Promise.resolve(null);
+    }
+    var localHit = runLocalBarcodeDecoder(frame.ctx, frame.width, frame.height);
+    if (localHit) {
+      return Promise.resolve(localHit);
+    }
+    return runNativeBarcodeDetect(frame.canvas);
   }
 
   // --- Camera Lifecycle ---
@@ -486,7 +588,7 @@
     }
     if (els.reticle) els.reticle.classList.add('hidden');
     setReticleState('idle');
-    if (els.standby && els.uploadPreview.classList.contains('hidden')) {
+    if (els.standby && els.uploadPreview && els.uploadPreview.classList.contains('hidden')) {
       els.standby.classList.remove('hidden');
     }
 
@@ -504,45 +606,66 @@
   function scheduleBarcodeLoop() {
     if (!state.isScanning) return;
     state.barcodeTimer = window.setTimeout(function () {
-      if (!state.isScanning || els.video.readyState < 2) {
+      if (!state.isScanning || els.video.readyState < 2 || !shouldUseBarcodeBars()) {
         scheduleBarcodeLoop();
         return;
       }
-      runNativeBarcodeDetect(els.video).then(function (detected) {
-        if (detected && state.isScanning) {
-          handleDetectedBarcode(detected, 'Camera Barcode + OCR', 99, detected, [
-            {
-              barcode: detected,
-              format: detectFormat(detected),
-              gs1Valid: isValidGs1CheckDigit(detected),
-              score: 130,
-            },
-          ]);
-        }
-        scheduleBarcodeLoop();
-      });
+
+      var frame = captureVideoRoiFrame();
+      detectBarcodeBarsFromCanvas(frame)
+        .then(function (hit) {
+          if (hit && state.isScanning) {
+            handleDetectedBarcode(hit.barcode, hit.engine, 99, hit.barcode, [
+              {
+                barcode: hit.barcode,
+                format: hit.format,
+                gs1Valid: hit.gs1Valid,
+                score: hit.gs1Valid ? 140 : 110,
+              },
+            ]);
+          }
+        })
+        .finally(function () {
+          scheduleBarcodeLoop();
+        });
     }, BARCODE_LOOP_INTERVAL_MS);
   }
 
   function scheduleOcrLoop() {
     if (!state.isScanning) return;
     state.ocrTimer = window.setTimeout(function () {
-      if (!state.isScanning || state.ocrBusy || els.video.readyState < 2) {
+      if (!state.isScanning || state.ocrBusy || els.video.readyState < 2 || !shouldUseOcr()) {
         scheduleOcrLoop();
         return;
       }
 
-      var roi = captureVideoRoiCanvas();
-      if (!roi) {
+      var frame = captureVideoRoiFrame();
+      if (!frame) {
         scheduleOcrLoop();
         return;
       }
+
+      // Extract printed-digit band first (avoids vertical barcode bars scrambling Tesseract PSM 7)
+      var digitBand = createLowerDigitBandCanvas(frame.canvas);
+      applyBarcodeContrastPreprocess(frame.ctx, frame.width, frame.height);
 
       state.ocrBusy = true;
       pulseOcrReticle();
-      runOcrOnCanvas(roi, '7')
+
+      runOcrOnCanvas(digitBand || frame.canvas, '7')
         .then(function (result) {
-          if (!state.isScanning) return;
+          if (!state.isScanning) return null;
+          var text = result && result.data ? result.data.text : '';
+          var conf = result && result.data ? result.data.confidence : null;
+          var candidates = extractBarcodeCandidates(text);
+
+          if (candidates.length === 0 && digitBand) {
+            return runOcrOnCanvas(frame.canvas, '6');
+          }
+          return { data: { text: text, confidence: conf } };
+        })
+        .then(function (result) {
+          if (!state.isScanning || !result) return;
           var text = result && result.data ? result.data.text : '';
           var conf = result && result.data ? result.data.confidence : null;
           var candidates = extractBarcodeCandidates(text);
@@ -567,7 +690,11 @@
           }
         })
         .catch(function (err) {
-          showCameraAlert(err && err.message ? err.message : 'OCR processing paused.');
+          if (!shouldUseBarcodeBars()) {
+            showCameraAlert(err && err.message ? err.message : 'OCR processing paused.');
+          } else if (els.ocrEngineBadge) {
+            els.ocrEngineBadge.textContent = 'Local Barcode Active (OCR offline)';
+          }
         })
         .finally(function () {
           state.ocrBusy = false;
@@ -606,7 +733,7 @@
         els.video.srcObject = stream;
         els.video.classList.remove('hidden');
         if (els.reticle) els.reticle.classList.remove('hidden');
-        setReticleState('scanning', 'OCR scanning');
+        setReticleState('scanning', activeScanHudLabel());
 
         if (els.startBtn) els.startBtn.classList.add('hidden');
         if (els.captureBtn) {
@@ -615,7 +742,6 @@
         }
         if (els.stopBtn) els.stopBtn.classList.remove('hidden');
 
-        // Check torch capability on mobile cameras
         var track = stream.getVideoTracks()[0];
         if (track && typeof track.getCapabilities === 'function') {
           var caps = track.getCapabilities();
@@ -628,21 +754,28 @@
         return els.video.play();
       })
       .then(function () {
-        setStatus('Scanning camera with OCR...', 'active');
-        // Pre-warm Tesseract OCR worker immediately
-        ensureOcrWorker()
-          .then(function () {
-            if (state.isScanning) {
-              setStatus('Scanning camera with OCR...', 'active');
+        setStatus(
+          getEngineMode() === 'barcode'
+            ? 'Scanning barcode bars...'
+            : 'Scanning barcode + OCR...',
+          'active',
+        );
+
+        if (shouldUseOcr()) {
+          ensureOcrWorker().catch(function (err) {
+            if (!shouldUseBarcodeBars()) {
+              showCameraAlert(
+                err && err.message
+                  ? err.message
+                  : 'Could not start OCR engine. Enter barcode digits manually.',
+              );
+            } else if (els.ocrEngineBadge) {
+              els.ocrEngineBadge.textContent = 'Local Barcode Active (OCR offline)';
             }
-          })
-          .catch(function (err) {
-            showCameraAlert(
-              err && err.message
-                ? err.message
-                : 'Could not start OCR engine. Enter barcode digits manually.',
-            );
           });
+        } else if (els.ocrEngineBadge) {
+          els.ocrEngineBadge.textContent = 'Local Barcode (Instant)';
+        }
 
         scheduleBarcodeLoop();
         scheduleOcrLoop();
@@ -662,61 +795,86 @@
 
   function captureSingleOcrFrame() {
     if (!state.isScanning || els.video.readyState < 2) return;
-    var roi = captureVideoRoiCanvas();
-    if (!roi) return;
+    var frame = captureVideoRoiFrame();
+    if (!frame) return;
 
-    setStatus('Running precision OCR...', 'busy');
+    setStatus('Analyzing frame...', 'busy');
     pulseOcrReticle();
     els.captureBtn.disabled = true;
 
-    Promise.all([
-      runNativeBarcodeDetect(els.video),
-      runOcrOnCanvas(roi, '6'),
-    ])
-      .then(function (results) {
-        var nativeCode = results[0];
-        var ocrRes = results[1];
-        var text = ocrRes && ocrRes.data ? ocrRes.data.text : '';
-        var conf = ocrRes && ocrRes.data ? ocrRes.data.confidence : null;
-        var candidates = extractBarcodeCandidates(text);
-
-        if (nativeCode && !candidates.some(function (c) { return c.barcode === nativeCode; })) {
-          candidates.unshift({
-            barcode: nativeCode,
-            format: detectFormat(nativeCode),
-            gs1Valid: isValidGs1CheckDigit(nativeCode),
-            score: 130,
-          });
+    detectBarcodeBarsFromCanvas(frame)
+      .then(function (barHit) {
+        if (barHit) {
+          var cand = [
+            {
+              barcode: barHit.barcode,
+              format: barHit.format,
+              gs1Valid: barHit.gs1Valid,
+              score: barHit.gs1Valid ? 140 : 110,
+            },
+          ];
+          updateTelemetry(barHit.engine, 99, barHit.barcode, barHit.barcode, cand);
+          setReticleState('locked', 'Locked: ' + barHit.barcode);
+          els.barcodeInput.value = barHit.barcode;
+          lookupBarcode(barHit.barcode, { force: true });
+          return;
         }
 
-        var chosen = candidates.length > 0 ? candidates[0].barcode : nativeCode || '';
-        updateTelemetry('Tesseract OCR (Snap)', conf, text, chosen, candidates);
-
-        if (chosen) {
-          els.barcodeInput.value = chosen;
-          lookupBarcode(chosen, { force: true });
-        } else {
-          showCameraAlert('No 8–14 digit barcode was detected in that frame. Move closer or adjust lighting and try again.');
+        if (!shouldUseOcr()) {
+          showCameraAlert('Could not read barcode bars in that frame. Hold steady or switch to Auto: Barcode + OCR.');
+          return;
         }
+
+        var digitBand = createLowerDigitBandCanvas(frame.canvas);
+        applyBarcodeContrastPreprocess(frame.ctx, frame.width, frame.height);
+
+        return Promise.all([
+          digitBand ? runOcrOnCanvas(digitBand, '7') : Promise.resolve(null),
+          runOcrOnCanvas(frame.canvas, '6'),
+        ]).then(function (ocrResults) {
+          var combinedText = ocrResults
+            .map(function (r) {
+              return r && r.data && r.data.text ? r.data.text : '';
+            })
+            .filter(Boolean)
+            .join('\n');
+          var conf = ocrResults.reduce(function (best, r) {
+            var c = r && r.data && typeof r.data.confidence === 'number' ? r.data.confidence : null;
+            if (c === null) return best;
+            return best === null ? c : Math.max(best, c);
+          }, null);
+
+          var candidates = extractBarcodeCandidates(combinedText);
+          var chosen = candidates.length > 0 ? candidates[0].barcode : '';
+          updateTelemetry('Tesseract OCR (Snap)', conf, combinedText, chosen, candidates);
+
+          if (chosen) {
+            setReticleState('locked', 'Locked: ' + chosen);
+            els.barcodeInput.value = chosen;
+            lookupBarcode(chosen, { force: true });
+          } else {
+            showCameraAlert('No 8–14 digit barcode was detected in that frame. Move closer or adjust lighting and try again.');
+          }
+        });
       })
       .catch(function (err) {
-        showCameraAlert(err && err.message ? err.message : 'OCR capture failed.');
+        showCameraAlert(err && err.message ? err.message : 'Frame capture failed.');
       })
       .finally(function () {
         if (state.isScanning) {
-          setStatus('Scanning camera with OCR...', 'active');
+          setStatus('Scanning barcode + OCR...', 'active');
           els.captureBtn.disabled = false;
         }
       });
   }
 
-  // --- Uploaded Photo OCR ---
+  // --- Uploaded Photo Barcode + OCR ---
 
   function handleUploadedImage(file) {
     if (!file) return;
     stopCamera();
     showCameraAlert('');
-    setStatus('Reading uploaded photo with OCR...', 'busy');
+    setStatus('Reading barcode from uploaded photo...', 'busy');
 
     var objectUrl = URL.createObjectURL(file);
     var img = new Image();
@@ -727,67 +885,121 @@
         els.uploadPreview.classList.remove('hidden');
       }
       if (els.reticle) els.reticle.classList.remove('hidden');
-      setReticleState('scanning', 'Reading photo OCR...');
+      setReticleState('scanning', 'Decoding photo...');
 
-      // Draw full image (capped for speed) onto canvas and preprocess
-      var maxDim = 1400;
-      var scale = Math.min(1.5, maxDim / Math.max(img.width, img.height));
-      var w = Math.max(320, Math.round(img.width * scale));
-      var h = Math.max(200, Math.round(img.height * scale));
-      var canvas = els.fullCanvas;
-      canvas.width = w;
-      canvas.height = h;
-      var ctx = canvas.getContext('2d', { willReadFrequently: true });
-      ctx.drawImage(img, 0, 0, w, h);
-      applyBarcodeContrastPreprocess(ctx, w, h);
+      var maxDim = 2000;
+      var srcW = img.naturalWidth || img.width || 640;
+      var srcH = img.naturalHeight || img.height || 360;
+      var scale = Math.min(2, maxDim / Math.max(srcW, srcH));
+      var dw = Math.max(360, Math.round(srcW * scale));
+      var dh = Math.max(200, Math.round(srcH * scale));
 
-      Promise.all([
-        runNativeBarcodeDetect(img),
-        runOcrOnCanvas(canvas, '6'),
-      ])
-        .then(function (results) {
-          var nativeCode = results[0];
-          var ocrRes = results[1];
-          var text = ocrRes && ocrRes.data ? ocrRes.data.text : '';
-          var conf = ocrRes && ocrRes.data ? ocrRes.data.confidence : null;
-          var candidates = extractBarcodeCandidates(text);
+      var frame = drawPaddedWhiteCanvas(
+        img,
+        0,
+        0,
+        srcW,
+        srcH,
+        els.fullCanvas,
+        dw,
+        dh,
+        28,
+      );
 
-          if (nativeCode && !candidates.some(function (c) { return c.barcode === nativeCode; })) {
-            candidates.unshift({
-              barcode: nativeCode,
-              format: detectFormat(nativeCode),
-              gs1Valid: isValidGs1CheckDigit(nativeCode),
-              score: 130,
-            });
+      // Step 1: Fast local 1D bar decoding (plus native BarcodeDetector if supported) on crisp white-padded canvas
+      detectBarcodeBarsFromCanvas(frame)
+        .then(function (barHit) {
+          if (barHit) {
+            var cand = [
+              {
+                barcode: barHit.barcode,
+                format: barHit.format,
+                gs1Valid: barHit.gs1Valid,
+                score: barHit.gs1Valid ? 140 : 110,
+              },
+            ];
+            updateTelemetry(barHit.engine + ' (Photo)', 99, barHit.barcode, barHit.barcode, cand);
+            setStatus('Barcode decoded from photo', 'active');
+            setReticleState('locked', 'Locked: ' + barHit.barcode);
+            els.barcodeInput.value = barHit.barcode;
+            lookupBarcode(barHit.barcode, { force: true });
+            return;
           }
 
-          var chosen = candidates.length > 0 ? candidates[0].barcode : nativeCode || '';
-          updateTelemetry('Tesseract OCR (Photo)', conf, text, chosen, candidates);
-
-          if (chosen) {
-            setStatus('Barcode extracted from photo', 'active');
-            setReticleState('locked', 'Locked: ' + chosen);
-            els.barcodeInput.value = chosen;
-            lookupBarcode(chosen, { force: true });
-          } else {
-            setStatus('No barcode digits found in photo', 'error');
+          if (!shouldUseOcr()) {
+            setStatus('No barcode bars decoded in photo', 'error');
             if (els.reticle) els.reticle.classList.add('hidden');
             setReticleState('idle');
             showCameraAlert(
-              'OCR could not isolate an 8–14 digit barcode in this photo. Try cropping closer to the barcode numbers or type them manually.',
+              'Could not decode barcode stripes in this photo. Switch mode to "Auto: Barcode + OCR" or enter the digits manually.',
             );
+            return;
           }
+
+          // Step 2: OCR fallback (preprocess white-backed image + try lower digit crop & full frame)
+          setStatus('Running OCR fallback on photo...', 'busy');
+          var digitBand = createLowerDigitBandCanvas(frame.canvas);
+          applyBarcodeContrastPreprocess(frame.ctx, frame.width, frame.height);
+
+          return Promise.all([
+            runOcrOnCanvas(frame.canvas, '6'),
+            digitBand ? runOcrOnCanvas(digitBand, '7') : Promise.resolve(null),
+          ]).then(function (results) {
+            var combinedText = results
+              .map(function (r) {
+                return r && r.data && r.data.text ? r.data.text : '';
+              })
+              .filter(Boolean)
+              .join('\n');
+            var conf = results.reduce(function (best, r) {
+              var c = r && r.data && typeof r.data.confidence === 'number' ? r.data.confidence : null;
+              if (c === null) return best;
+              return best === null ? c : Math.max(best, c);
+            }, null);
+
+            var candidates = extractBarcodeCandidates(combinedText);
+            if (candidates.length === 0) {
+              return runOcrOnCanvas(frame.canvas, '11').then(function (sparseRes) {
+                var sparseText = sparseRes && sparseRes.data ? sparseRes.data.text : '';
+                var sparseConf = sparseRes && sparseRes.data ? sparseRes.data.confidence : conf;
+                var sparseCandidates = extractBarcodeCandidates(sparseText);
+                var chosenSparse = sparseCandidates.length > 0 ? sparseCandidates[0].barcode : '';
+                updateTelemetry('Tesseract OCR (Photo)', sparseConf, sparseText, chosenSparse, sparseCandidates);
+                return chosenSparse;
+              });
+            }
+
+            var chosen = candidates[0].barcode;
+            updateTelemetry('Tesseract OCR (Photo)', conf, combinedText, chosen, candidates);
+            return chosen;
+          }).then(function (chosen) {
+            if (chosen) {
+              setStatus('Barcode extracted from photo', 'active');
+              setReticleState('locked', 'Locked: ' + chosen);
+              els.barcodeInput.value = chosen;
+              lookupBarcode(chosen, { force: true });
+            } else {
+              setStatus('No barcode digits found in photo', 'error');
+              if (els.reticle) els.reticle.classList.add('hidden');
+              setReticleState('idle');
+              showCameraAlert(
+                'Could not isolate a barcode or 8–14 digit number in this photo. Try cropping closer to the barcode or type the digits manually.',
+              );
+            }
+          });
         })
         .catch(function (err) {
-          setStatus('OCR photo error', 'error');
-          showCameraAlert(err && err.message ? err.message : 'Failed to process photo with OCR.');
+          setStatus('Photo scan error', 'error');
+          showCameraAlert(err && err.message ? err.message : 'Failed to process uploaded photo.');
         })
         .finally(function () {
           URL.revokeObjectURL(objectUrl);
+          if (els.fileInput) els.fileInput.value = '';
         });
     };
     img.onerror = function () {
       URL.revokeObjectURL(objectUrl);
+      if (els.fileInput) els.fileInput.value = '';
       setStatus('Invalid image file', 'error');
       showCameraAlert('Could not read the selected image file.');
     };
@@ -882,7 +1094,6 @@
             ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800'
             : 'bg-rose-50 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border-rose-300 dark:border-rose-800';
 
-      // Top status + score row
       var topRow = document.createElement('div');
       topRow.className = 'flex items-start justify-between gap-3';
 
@@ -920,7 +1131,6 @@
       topRow.appendChild(scoreSeal);
       els.resultContent.appendChild(topRow);
 
-      // Banned product warning
       if (prod.status === 'banned') {
         var banAlert = document.createElement('div');
         banAlert.className = 'p-3 rounded-lg bg-rose-50 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-800 text-xs font-semibold text-rose-900 dark:text-rose-200';
@@ -928,7 +1138,6 @@
         els.resultContent.appendChild(banAlert);
       }
 
-      // Consumer personal allergen conflict warning
       if (data.userConflict && data.userConflict.hasConflicts) {
         var conflictBox = document.createElement('div');
         conflictBox.className = 'p-3 rounded-lg border text-xs font-semibold ' +
@@ -942,7 +1151,6 @@
         els.resultContent.appendChild(conflictBox);
       }
 
-      // Metadata grid
       var meta = document.createElement('div');
       meta.className = 'grid grid-cols-2 gap-2 p-3 rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 text-xs';
 
@@ -971,7 +1179,6 @@
       meta.appendChild(servingCell);
       els.resultContent.appendChild(meta);
 
-      // Action links to specific Food Catalog dossier
       var actions = document.createElement('div');
       actions.className = 'flex flex-col gap-2 pt-1';
 
@@ -998,7 +1205,6 @@
         els.resultContent.appendChild(autoNotice);
       }
     } else {
-      // Not Found State
       var missTitle = document.createElement('h3');
       missTitle.className = 'text-base font-black text-slate-950 dark:text-white';
       missTitle.textContent = 'Barcode not in catalog yet';
@@ -1008,7 +1214,7 @@
       missBody.textContent =
         'No food product matched ' +
         (data && data.barcode ? data.barcode : '') +
-        '. Check if OCR misread a digit above, or search the catalog by brand name.';
+        '. Check if a digit was misread above, or search the catalog by brand name.';
 
       var missActions = document.createElement('div');
       missActions.className = 'flex flex-col gap-2 pt-2';
@@ -1125,6 +1331,17 @@
 
   if (els.captureBtn) {
     els.captureBtn.addEventListener('click', captureSingleOcrFrame);
+  }
+
+  if (els.engineMode) {
+    els.engineMode.addEventListener('change', function () {
+      if (state.isScanning) {
+        setReticleState('scanning', activeScanHudLabel());
+        if (shouldUseOcr()) {
+          ensureOcrWorker().catch(function () {});
+        }
+      }
+    });
   }
 
   if (els.cameraSelect) {

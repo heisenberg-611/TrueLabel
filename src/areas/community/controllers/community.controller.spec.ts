@@ -239,6 +239,29 @@ describe('CommunityController (N5 & F12)', () => {
     expect(res.redirect).toHaveBeenCalledWith('/community/posts/4');
   });
 
+  it('returns JSON reaction state when Accept: application/json is sent (prevents scroll jump)', async () => {
+    // Arrange
+    service.react.mockResolvedValue({ liked: true, reactionCount: 7 });
+    const jsonReq = {
+      session: { user: { id: 3, role: 'consumer' } },
+      headers: { accept: 'application/json' },
+    } as any;
+    const res = { json: jest.fn(), redirect: jest.fn() } as any;
+
+    // Act
+    await controller.react(4, jsonReq, res, { action: 'add' });
+
+    // Assert
+    expect(service.react).toHaveBeenCalledWith(4, jsonReq.session.user, 'add');
+    expect(res.json).toHaveBeenCalledWith({
+      ok: true,
+      postId: 4,
+      liked: true,
+      reactionCount: 7,
+    });
+    expect(res.redirect).not.toHaveBeenCalled();
+  });
+
   it('handles reaction, resolve, deletePost, deleteComment, and flag actions', async () => {
     // Arrange
     const res = { redirect: jest.fn() } as any;

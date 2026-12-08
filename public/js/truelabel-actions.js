@@ -1,5 +1,5 @@
 /**
- * Progressive Optimistic UI Actions for Watchlist, Mute, and Notification Read Toggles.
+ * Progressive Optimistic UI Actions for Watchlist, Mute, Notification Read, and Community Reaction Toggles.
  * Keeps native POST + redirect behavior intact when JS is disabled.
  */
 (function () {
@@ -44,9 +44,82 @@
     }, 2600);
   }
 
+  function syncReactionUi(postKey, liked, count) {
+    var railBtnClassActive =
+      'min-h-[44px] min-w-[44px] flex flex-col items-center justify-center rounded-lg transition-colors text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60';
+    var railBtnClassIdle =
+      'min-h-[44px] min-w-[44px] flex flex-col items-center justify-center rounded-lg transition-colors text-slate-500 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-800 hover:text-emerald-700 dark:hover:text-emerald-400';
+
+    var barBtnClassActive =
+      'min-h-[44px] px-4 py-2 rounded-lg border text-xs font-bold transition-colors bg-emerald-50 dark:bg-emerald-950/50 border-emerald-600 text-emerald-800 dark:text-emerald-300';
+    var barBtnClassIdle =
+      'min-h-[44px] px-4 py-2 rounded-lg border text-xs font-bold transition-colors bg-white dark:bg-slate-950 border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800';
+
+    document
+      .querySelectorAll('form[data-optimistic-reaction="' + postKey + '"]')
+      .forEach(function (f) {
+        var btn = f.querySelector('button[name="action"]');
+        if (!btn) return;
+        btn.value = liked ? 'remove' : 'add';
+        btn.setAttribute('aria-pressed', liked ? 'true' : 'false');
+        btn.setAttribute('data-liked', liked ? 'true' : 'false');
+
+        var variant = btn.getAttribute('data-reaction-variant') || 'rail';
+        if (variant === 'bar') {
+          btn.className = liked ? barBtnClassActive : barBtnClassIdle;
+          btn.textContent = liked ? 'Unlike' : 'Like';
+        } else {
+          btn.className = liked ? railBtnClassActive : railBtnClassIdle;
+          var svg = btn.querySelector('svg');
+          if (svg) svg.setAttribute('fill', liked ? 'currentColor' : 'none');
+        }
+      });
+
+    document
+      .querySelectorAll('[data-reaction-count="' + postKey + '"]')
+      .forEach(function (el) {
+        el.textContent = String(count);
+      });
+
+    document
+      .querySelectorAll('[data-reaction-label="' + postKey + '"]')
+      .forEach(function (el) {
+        el.textContent = count === 1 ? '1 like' : count + ' likes';
+      });
+  }
+
   document.addEventListener('submit', function (event) {
     var form = event.target;
     if (!(form instanceof HTMLFormElement)) return;
+
+    if (form.hasAttribute('data-optimistic-reaction')) {
+      event.preventDefault();
+      var postKey = form.getAttribute('data-optimistic-reaction');
+      var reactBtn = form.querySelector('button[name="action"]');
+      if (!postKey || !reactBtn) return;
+
+      var action = reactBtn.value === 'remove' ? 'remove' : 'add';
+      var wasLiked = action === 'remove';
+      var countEl = document.querySelector('[data-reaction-count="' + postKey + '"]');
+      var prevCount = countEl ? Math.max(0, Number(countEl.textContent) || 0) : 0;
+      var nextLiked = action === 'add';
+      var optimisticCount = nextLiked ? prevCount + 1 : Math.max(0, prevCount - 1);
+
+      syncReactionUi(postKey, nextLiked, optimisticCount);
+
+      sendJsonPost(form, { action: action })
+        .then(function (data) {
+          var finalLiked = typeof data.liked === 'boolean' ? data.liked : nextLiked;
+          var finalCount =
+            typeof data.reactionCount === 'number' ? data.reactionCount : optimisticCount;
+          syncReactionUi(postKey, finalLiked, finalCount);
+        })
+        .catch(function () {
+          syncReactionUi(postKey, wasLiked, prevCount);
+          showInlineNotice('Could not update reaction. Please try again.', true);
+        });
+      return;
+    }
 
     if (form.hasAttribute('data-optimistic-watch')) {
       event.preventDefault();

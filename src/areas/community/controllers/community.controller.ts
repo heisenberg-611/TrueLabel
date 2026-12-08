@@ -226,7 +226,18 @@ export class CommunityController {
     @Res() res: Response,
     @Body() dto: ReactPostDto,
   ) {
-    await this.community.react(id, req.session.user, dto.action);
+    const result = await this.community.react(id, req.session.user, dto.action);
+    const wantsJson =
+      typeof req.headers?.accept === 'string' &&
+      req.headers.accept.includes('application/json');
+    if (wantsJson) {
+      return res.json({
+        ok: true,
+        postId: id,
+        liked: result ? result.liked : dto.action === 'add',
+        reactionCount: result ? result.reactionCount : 0,
+      });
+    }
     const safeReturn =
       dto.returnTo &&
       dto.returnTo.startsWith('/community/') &&

@@ -5,13 +5,13 @@
     <div class="space-y-1.5 max-w-2xl">
       <div class="inline-flex items-center gap-2 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
         <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
-        <span>Public Camera OCR Barcode Lookup</span>
+        <span>Public Barcode &amp; OCR Lookup</span>
       </div>
       <h1 class="text-2xl sm:text-3xl font-black text-slate-950 dark:text-white tracking-tight">
         Scan a food barcode
       </h1>
       <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-        Point your camera at a packaged food barcode or upload a label photo. TrueLabel reads the printed digits with OCR, verifies the GS1 checksum, and opens the matching food catalog dossier.
+        Point your camera at a packaged food barcode or upload a label photo. TrueLabel decodes EAN-13, UPC-A, EAN-8, and Code-128 bars locally with OCR digit fallback and opens the matching food catalog dossier.
       </p>
     </div>
 
@@ -51,8 +51,9 @@
             class="min-h-[38px] px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-800 dark:text-slate-100"
             title="Scanner detection engine"
           >
-            <option value="auto" selected>Auto: OCR + Camera Barcode</option>
-            <option value="ocr">OCR Only (Tesseract)</option>
+            <option value="auto" selected>Auto: Barcode + OCR</option>
+            <option value="barcode">Barcode Bars Only (Instant)</option>
+            <option value="ocr">OCR Only (Tesseract Digits)</option>
           </select>
 
           <select
@@ -88,7 +89,7 @@
           </div>
           <h2 class="text-base sm:text-lg font-bold text-white">Ready to scan package barcode</h2>
           <p class="text-xs text-slate-300 leading-relaxed">
-            Start your device camera to scan printed barcode digits in real time using OCR, or upload a photo of the barcode label.
+            Start your device camera to scan barcode stripes and printed digits in real time, or upload a photo of the barcode label.
           </p>
         </div>
 
@@ -97,7 +98,7 @@
           <!-- Top-Left Live Optical HUD Badge -->
           <div id="scanner-live-hud" class="absolute top-3 left-3 inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-slate-950/80 border border-slate-700/80 text-[11px] font-mono font-semibold text-emerald-300 backdrop-blur-xs">
             <span id="scanner-live-hud-dot" class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
-            <span id="scanner-live-hud-text">OCR scanning</span>
+            <span id="scanner-live-hud-text">Barcode scanning</span>
           </div>
 
           <div id="scanner-reticle-box" class="scanner-reticle-box relative w-[82%] max-w-md h-[36%] min-h-[108px] rounded-lg border border-emerald-400/70 bg-emerald-500/[0.04] shadow-[0_0_0_9999px_rgba(9,13,22,0.48)] overflow-hidden">
@@ -136,7 +137,7 @@
             class="hidden min-h-[44px] flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-slate-200 disabled:opacity-50 text-xs font-bold transition-colors"
           >
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-            <span>Capture OCR frame</span>
+            <span>Capture frame</span>
           </button>
 
           <button
@@ -181,7 +182,7 @@
         <!-- Live OCR Telemetry Strip -->
         <div class="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 p-3.5 space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span class="font-bold text-slate-800 dark:text-slate-200">OCR Extraction Telemetry</span>
+            <span class="font-bold text-slate-800 dark:text-slate-200">Barcode &amp; OCR Extraction Telemetry</span>
             <div class="flex items-center gap-2 font-mono text-[11px] tabular-nums">
               <span id="ocr-engine-badge" class="px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold">
                 Idle
@@ -194,7 +195,7 @@
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
             <div class="p-2.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-              <div class="text-[11px] text-slate-500 dark:text-slate-400">Raw OCR reading</div>
+              <div class="text-[11px] text-slate-500 dark:text-slate-400">Raw scanner reading</div>
               <div id="ocr-raw-output" class="font-mono text-xs font-semibold text-slate-900 dark:text-slate-100 mt-0.5 truncate">
                 Waiting for frame or photo
               </div>
@@ -230,7 +231,7 @@
         <div class="space-y-1">
           <h2 class="text-base font-extrabold text-slate-950 dark:text-white">Barcode lookup</h2>
           <p class="text-xs text-slate-500 dark:text-slate-400">
-            Verify OCR digits or type an EAN-13 / UPC-A code directly.
+            Verify scanned digits or type an EAN-13 / UPC-A code directly.
           </p>
         </div>
 
@@ -282,7 +283,7 @@
           </div>
           <h3 class="text-sm font-bold text-slate-900 dark:text-slate-100">No barcode scanned yet</h3>
           <p class="text-xs text-slate-500 dark:text-slate-400 max-w-xs mx-auto leading-relaxed">
-            Once OCR reads a barcode, the matching TrueLabel food record and safety score appear here with a direct link to the catalog dossier.
+            Once a barcode is detected, the matching TrueLabel food record and safety score appear here with a direct link to the catalog dossier.
           </p>
         </div>
 
@@ -338,4 +339,5 @@
   </div>
 </div>
 
+<script src="/js/truelabel-barcode-decoder.js{{#if assetVersion}}?v={{assetVersion}}{{/if}}" defer></script>
 <script src="/js/truelabel-barcode-scanner.js{{#if assetVersion}}?v={{assetVersion}}{{/if}}" defer></script>

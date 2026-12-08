@@ -61,8 +61,29 @@ describe('N5 & F12 community portal (E2E)', () => {
       .expect('Location', '/community/feed?sort=top');
     expect((await consumer.get(url)).text).toContain('1 like');
 
-    const topFeed = await request(server).get('/community/feed?sort=top').expect(200);
+    // Optimistic JSON reaction toggle (no redirect / no scroll jump)
+    const jsonUnlike = await consumer
+      .post(url + '/reaction')
+      .set('Accept', 'application/json')
+      .set('x-csrf-token', token!)
+      .send({ action: 'remove' })
+      .expect(201);
+    expect(jsonUnlike.body).toEqual(
+      expect.objectContaining({ ok: true, liked: false, reactionCount: 0 }),
+    );
+    const jsonLike = await consumer
+      .post(url + '/reaction')
+      .set('Accept', 'application/json')
+      .set('x-csrf-token', token!)
+      .send({ action: 'add' })
+      .expect(201);
+    expect(jsonLike.body).toEqual(
+      expect.objectContaining({ ok: true, liked: true, reactionCount: 1 }),
+    );
+
+    const topFeed = await consumer.get('/community/feed?sort=top').expect(200);
     expect(topFeed.text).toContain('N5 test question');
+    expect(topFeed.text).toContain('data-optimistic-reaction=');
 
     const expert = request.agent(server);
     await expert.get('/auth/switch-role/inspector').expect(302);
