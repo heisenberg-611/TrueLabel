@@ -1874,3 +1874,29 @@
   - `npm run build` (`build:css` + `nest build`) passed.
   - `npm test -- --passWithNoTests`: **59/59 test suites passed, 525/525 unit tests passed**.
   - `DB_TYPE=sqljs NODE_ENV=test npm run test:e2e -- --runInBand`: **7/7 E2E suites passed, 32/32 E2E tests passed**.
+
+---
+
+### Entry 090 | 2026-12-08 12:33:17 +06:00 | Pure-JS 1D Barcode Decoder, Locked Scanner Match UI & Optimistic Community Reactions
+
+**What**: Delivered real-world barcode decoding reliability, locked scan result persistence, and zero-jump community reaction updates across `food-catalog` and `community` (commits `89b6d4d` and `46393f1`):
+1. **Pure-JS 1D Barcode Decoder & Locked Scanner Flow (`truelabel-barcode-decoder.js`, `truelabel-barcode-scanner.js`, `scan.hbs`, `barcode-decoder.spec.ts`)**:
+   - Implemented client-side pure-JS EAN-13 / UPC-A / EAN-8 / Code 128 barcode stripe decoding (`public/js/truelabel-barcode-decoder.js`) with unit test coverage (`src/areas/food-catalog/services/barcode-decoder.spec.ts`).
+   - Upgraded `public/js/truelabel-barcode-scanner.js` and `src/areas/food-catalog/views/scan.hbs` to freeze/lock and persist detected scan results with formal matched vs. unmatched catalog UI states and improved real-world decoding robustness.
+2. **Optimistic Community Reactions Without Scroll Jump (`truelabel-actions.js`, `community.controller.ts`, `community.service.ts`, `feed.hbs`, `post-detail.hbs`)**:
+   - Added JSON-aware reaction toggle support in `CommunityController.react()` (`Accept: application/json`) returning `{ ok, postId, liked, reactionCount }`, paired with optimistic UI updates in `public/js/truelabel-actions.js` so liking/unliking posts on `/community/feed` and `/community/posts/:id` updates immediately without full-page reload or scroll jump.
+   - Added controller and E2E test assertions in `community.controller.spec.ts` and `test/n5-community.e2e-spec.ts`.
+
+---
+
+### Entry 091 | 2026-12-08 13:46:33 +06:00 | Merged PR #37 (`CodeArtisanNNZ/F11-F13-sprint2-verification`) & Verification
+
+**What**: Reviewed Nusaiba's community/safety features locally and merged Pull Request **#37** (`CodeArtisanNNZ:F11-F13-sprint2-verification` → `shovon05/TrueLabel:main`, merge commit `feb6132`):
+1. **Merged Deliverables**:
+   - `.github/workflows/sprint2-community-checks.yml`: Isolated CI verification workflow (`DB_TYPE=sqljs`, `DB_DATABASE=:memory:`) building the project and running `areas/community` unit tests.
+   - `docs/SPRINT2_NUSAIBA.md`: Individual Sprint 2 F11/F13 verification record, test plan, and AI usage disclosure.
+2. **Verification (Post-Merge on `main`)**:
+   - `npx tsc --noEmit`: Passed (exit code 0).
+   - `npm test`: **60/60 unit test suites passed, 531/531 unit tests passed**.
+   - `DB_TYPE=sqljs NODE_ENV=test DB_DATABASE=:memory: npm test -- --runInBand --testPathPattern=areas/community`: **9/9 community test suites passed, 80/80 tests passed**.
+   - `DB_TYPE=sqljs NODE_ENV=test DB_DATABASE=:memory: npm run test:e2e -- --runInBand n5-community`: **1/1 E2E suite passed, 1/1 test passed**.
