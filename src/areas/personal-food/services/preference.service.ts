@@ -275,18 +275,54 @@ export class PreferenceService {
   }
 
   /**
-   * Compact picker list of active catalog products for F18 compatibility checker.
+   * Compact starter list of active catalog products for F18 compatibility quick-picks.
    */
-  async listCatalogProductsForCompatibility(): Promise<
+  async listCatalogProductsForCompatibility(
+    limit: number = 6,
+  ): Promise<
     Array<Pick<FoodProduct, 'id' | 'name' | 'brand' | 'category' | 'qualityScore' | 'barcode'>>
   > {
     if (!this.productRepo) return [];
+    const safeLimit = Math.min(20, Math.max(1, Number(limit) || 6));
     return this.productRepo.find({
       where: { status: 'active' },
       select: ['id', 'name', 'brand', 'category', 'qualityScore', 'barcode'],
       order: { qualityScore: 'ASC', name: 'ASC' },
-      take: 60,
+      take: safeLimit,
     });
+  }
+
+  /**
+   * Scalable SQL search for the F18 compatibility food combobox.
+   */
+  async searchCatalogProductsForCompatibility(
+    q?: string,
+    limit: number = 10,
+  ): Promise<
+    Array<Pick<FoodProduct, 'id' | 'name' | 'brand' | 'category' | 'qualityScore' | 'barcode'>>
+  > {
+    if (!this.productRepo) return [];
+    const safeLimit = Math.min(20, Math.max(1, Number(limit) || 10));
+    const trimmed = (q || '').trim();
+    if (!trimmed) {
+      return this.listCatalogProductsForCompatibility(safeLimit);
+    }
+
+    const term = `%${trimmed.toLowerCase()}%`;
+    const barcodeTerm = `%${trimmed}%`;
+
+    return this.productRepo
+      .createQueryBuilder('p')
+      .select(['p.id', 'p.name', 'p.brand', 'p.category', 'p.qualityScore', 'p.barcode'])
+      .where('p.status = :status', { status: 'active' })
+      .andWhere(
+        '(LOWER(p.name) LIKE :term OR LOWER(p.brand) LIKE :term OR LOWER(p.category) LIKE :term OR p.barcode LIKE :barcodeTerm)',
+        { term, barcodeTerm },
+      )
+      .orderBy('p.qualityScore', 'ASC')
+      .addOrderBy('p.name', 'ASC')
+      .take(safeLimit)
+      .getMany();
   }
 
   /**

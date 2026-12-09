@@ -24,6 +24,7 @@
     var debounceTimer = null;
     var activeIndex = -1;
     var currentItems = [];
+    var lastFetchedQuery = null;
     var abortCtrl = null;
 
     function setExpanded(expanded) {
@@ -39,7 +40,7 @@
 
     function updateClearButton() {
       if (!clearBtn) return;
-      if (input.value.trim().length > 0 || hiddenId.value.trim().length > 0) {
+      if (input.value.trim().length > 0) {
         clearBtn.classList.remove('hidden');
       } else {
         clearBtn.classList.add('hidden');
@@ -74,6 +75,7 @@
     function renderResults(items, query) {
       listbox.innerHTML = '';
       currentItems = Array.isArray(items) ? items : [];
+      lastFetchedQuery = (query || '').trim().toLowerCase();
       activeIndex = -1;
 
       if (currentItems.length === 0) {
@@ -264,6 +266,20 @@
         updateSelectedIndicator(null);
         input.focus();
         fetchSuggestions('');
+      });
+    }
+
+    if (submitOnSelect && typeof root.addEventListener === 'function') {
+      root.addEventListener('submit', function () {
+        var currentQuery = input.value.trim().toLowerCase();
+        if (
+          !hiddenId.value &&
+          currentQuery.length > 0 &&
+          currentItems.length > 0 &&
+          lastFetchedQuery === currentQuery
+        ) {
+          hiddenId.value = String(currentItems[0].id);
+        }
       });
     }
 
