@@ -639,9 +639,56 @@ export class IngredientAnalyzerService {
       }
     }
 
-    const escaped = termLower.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const boundaryRegex = new RegExp(`(?:^|[^a-z0-9])${escaped}(?:[^a-z0-9]|$)`, 'i');
+    const boundaryRegex = this.buildInflectionSafeRegex(termLower);
     return boundaryRegex.test(ingredientLower);
+  }
+
+  /**
+   * Builds a word-boundary regex for a rule keyword that safely handles standard
+   * English singular/plural inflections on the trailing alphabetic word (e.g.
+   * "potato" <-> "potatoes", "tomatoes" <-> "tomato", "cherry" <-> "cherries",
+   * "almond" <-> "almonds") without allowing substring false positives like "nut" -> "nutmeg".
+   */
+  private buildInflectionSafeRegex(termLower: string): RegExp {
+    const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const isAdditiveTerm = /^(?:e|ins|ci)\s*\d+[a-z]*$/i.test(termLower);
+    const trailingWordMatch = !isAdditiveTerm
+      ? /^(.*?)([a-z]{3,})$/i.exec(termLower)
+      : null;
+
+    if (!trailingWordMatch || /\d$/.test(trailingWordMatch[1])) {
+      const escaped = escapeRegex(termLower);
+      return new RegExp(`(?:^|[^a-z0-9])${escaped}(?:[^a-z0-9]|$)`, 'i');
+    }
+
+    const prefix = trailingWordMatch[1];
+    const word = trailingWordMatch[2].toLowerCase();
+    let wordPattern: string;
+
+    if (word.length >= 5 && word.endsWith('oes')) {
+      wordPattern = `${escapeRegex(word.slice(0, -2))}(?:e?s)?`;
+    } else if (word.endsWith('o')) {
+      wordPattern = `${escapeRegex(word)}(?:e?s)?`;
+    } else if (word.length >= 5 && /[^aeiou]ies$/.test(word)) {
+      wordPattern = `${escapeRegex(word.slice(0, -3))}(?:y|ies)`;
+    } else if (word.length >= 4 && /[^aeiou]y$/.test(word)) {
+      wordPattern = `${escapeRegex(word.slice(0, -1))}(?:y|ies)`;
+    } else if (word.length >= 5 && /(?:[^s]ses|xes|zes|ches|shes)$/.test(word)) {
+      wordPattern = `${escapeRegex(word.slice(0, -2))}(?:es|s)?`;
+    } else if (/(?:ch|sh|x|z)$/.test(word)) {
+      wordPattern = `${escapeRegex(word)}(?:es)?`;
+    } else if (
+      word.length >= 4 &&
+      word.endsWith('s') &&
+      !(word.endsWith('ss') || word.endsWith('us') || word.endsWith('is'))
+    ) {
+      wordPattern = `${escapeRegex(word.slice(0, -1))}s?`;
+    } else {
+      wordPattern = `${escapeRegex(word)}s?`;
+    }
+
+    const patternBody = escapeRegex(prefix) + wordPattern;
+    return new RegExp(`(?:^|[^a-z0-9])${patternBody}(?:[^a-z0-9]|$)`, 'i');
   }
 
   private ruleTypeWeight(ruleType: string): number {

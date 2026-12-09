@@ -197,6 +197,34 @@ describe('IngredientAnalyzerService (Feature F03 Unit Tests)', () => {
       expect(result.isAllergen).toBe(false);
     });
 
+    it('should match singular/plural food keyword inflections such as potato -> Potatoes without substring leaks', () => {
+      const produceRule = makeRule({
+        id: 21,
+        name: 'Whole Fruits, Vegetables, Legumes & Seeds',
+        pattern: 'potato, tomatoes, cherry, flax seeds, lentil',
+        ruleType: 'ingredient',
+        hazardLevel: 'safe',
+      });
+      const eggRule = makeRule({
+        id: 22,
+        name: 'Egg',
+        pattern: 'egg',
+        ruleType: 'allergen',
+        allergenType: 'Egg',
+        hazardLevel: 'warning',
+      });
+
+      expect(service.analyzeSingleIngredient({ name: 'Potatoes' }, [produceRule]).analysisStatus).toBe('matched');
+      expect(service.analyzeSingleIngredient({ name: 'Sweet Potatoes' }, [produceRule]).analysisStatus).toBe('matched');
+      expect(service.analyzeSingleIngredient({ name: 'Tomato' }, [produceRule]).analysisStatus).toBe('matched');
+      expect(service.analyzeSingleIngredient({ name: 'Dried Cherries' }, [produceRule]).analysisStatus).toBe('matched');
+      expect(service.analyzeSingleIngredient({ name: 'Flax Seed' }, [produceRule]).analysisStatus).toBe('matched');
+      expect(service.analyzeSingleIngredient({ name: 'Red Lentils' }, [produceRule]).analysisStatus).toBe('matched');
+      expect(service.analyzeSingleIngredient({ name: 'Whole Eggs' }, [eggRule]).analysisStatus).toBe('matched');
+      // Guard: Eggplant must NOT match "egg" rule
+      expect(service.analyzeSingleIngredient({ name: 'Roasted Eggplant' }, [eggRule]).analysisStatus).toBe('unknown');
+    });
+
     it('should apply category-specific rules with priority over global rules', () => {
       // Arrange
       const input = { name: 'Phosphoric Acid (INS 338)' };
