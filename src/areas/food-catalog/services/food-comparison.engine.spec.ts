@@ -365,4 +365,32 @@ describe('FoodComparisonEngine (Feature F05 Pure Engine Unit Tests)', () => {
     expect(result.products.every((p) => !p.isHighestScore && !p.isTiedTopScore)).toBe(true);
     expect(result.scoreMatrix[0].allTied).toBe(true);
   });
+
+  it('includes declared extra micronutrients and Added Sugars cleanly without colliding with total Sugars', () => {
+    const a = makeOatly();
+    a.product.nutritionFacts = [
+      ...(a.product.nutritionFacts || []),
+      { nutrient: 'Added Sugars', amountPer100g: 0, amountPerServing: 0, unit: 'g' } as any,
+      { nutrient: 'Vitamin D', amountPer100g: 1.5, amountPerServing: 3.75, unit: 'mcg' } as any,
+    ];
+    const b = makeChobani();
+    b.product.nutritionFacts = [
+      ...(b.product.nutritionFacts || []),
+      { nutrient: 'Added Sugars', amountPer100g: 2.5, amountPerServing: 3.75, unit: 'g' } as any,
+      { nutrient: 'Vitamin D', amountPer100g: 0.5, amountPerServing: 0.75, unit: 'mcg' } as any,
+    ];
+
+    const result = engine.compare([a, b]);
+    const sugarsRow = result.nutritionMatrix!.rows.find((r) => r.key === 'sugars')!;
+    const addedSugarsRow = result.nutritionMatrix!.rows.find(
+      (r) => r.label === 'Added Sugars',
+    )!;
+    const vitDRow = result.nutritionMatrix!.rows.find((r) => r.label === 'Vitamin D')!;
+
+    expect(sugarsRow.cells[0].rawValue).toBe(3.4);
+    expect(addedSugarsRow.cells[0].rawValue).toBe(0);
+    expect(addedSugarsRow.cells[0].isLeader).toBe(true);
+    expect(vitDRow.cells[0].displayValue).toBe('1.5 mcg');
+    expect(vitDRow.cells[0].isLeader).toBe(true);
+  });
 });

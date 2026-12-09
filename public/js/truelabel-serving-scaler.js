@@ -56,9 +56,13 @@ class TrueLabelServingScaler {
       const baseVal = parseFloat(el.getAttribute('data-base-val')) || 0;
       const unit = el.getAttribute('data-base-unit') || 'g';
       const dvDaily = parseFloat(el.getAttribute('data-dv-daily')) || 0;
-      const nutrientName = el.getAttribute('data-base-nutrient');
+      const nutrientName = el.getAttribute('data-base-nutrient') || '';
 
-      const currentVal = Math.round(baseVal * ratio * 10) / 10;
+      const rawCurrent = baseVal * ratio;
+      const currentVal =
+        rawCurrent > 0 && rawCurrent < 10
+          ? Math.round(rawCurrent * 100) / 100
+          : Math.round(rawCurrent * 10) / 10;
       const valDisplay = el.querySelector('[data-val-display]');
       if (valDisplay) {
         if (nutrientName === 'Energy') {
@@ -68,29 +72,50 @@ class TrueLabelServingScaler {
         }
       }
 
+      const dvDisplay = el.querySelector('[data-dv-display]');
+      const barFill = el.querySelector('.nutrition-waterfall-fill');
+
       if (dvDaily > 0) {
         const dvPercent = Math.min(250, Math.round((currentVal / dvDaily) * 100));
-        const dvDisplay = el.querySelector('[data-dv-display]');
         if (dvDisplay) {
           dvDisplay.textContent = `${dvPercent}%`;
         }
 
-        const barFill = el.querySelector('.nutrition-waterfall-fill');
         if (barFill) {
           barFill.style.width = `${Math.min(100, dvPercent)}%`;
 
-          // Dynamic safety tier color shifts
+          // Dynamic safety tier color shifts for limit nutrients vs beneficial nutrients
           if (dvPercent >= 50) {
-            if (['sodium', 'sugars', 'saturatedFat', 'transFat', 'Salt', 'Sugars', 'Saturated Fat'].includes(nutrientName)) {
+            if (
+              [
+                'sodium',
+                'sugars',
+                'saturatedFat',
+                'transFat',
+                'Salt',
+                'Sodium',
+                'Sugars',
+                'Added Sugars',
+                'Saturated Fat',
+                'Cholesterol',
+              ].includes(nutrientName)
+            ) {
               barFill.style.backgroundColor = '#be123c'; // Crimson hazard
             } else {
-              barFill.style.backgroundColor = '#047857'; // High protein/fiber
+              barFill.style.backgroundColor = '#047857'; // High protein/fiber/vitamin
             }
           } else if (dvPercent >= 20) {
             barFill.style.backgroundColor = '#b45309'; // Amber moderate
           } else {
             barFill.style.backgroundColor = '#047857'; // Green
           }
+        }
+      } else {
+        if (dvDisplay) {
+          dvDisplay.textContent = '—';
+        }
+        if (barFill) {
+          barFill.style.width = '0%';
         }
       }
     });

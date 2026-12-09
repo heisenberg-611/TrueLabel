@@ -809,11 +809,11 @@
           {{#each product.nutritionFacts}}
             {{#unless (eq this.nutrient "Energy")}}
               <div
-                class="nutrition-row {{#if (or (eq this.nutrient 'Saturated Fat') (eq this.nutrient 'Sugars'))}}indent{{/if}}"
+                class="nutrition-row {{#if (or (eq this.nutrient 'Saturated Fat') (or (eq this.nutrient 'Trans Fat') (or (eq this.nutrient 'Sugars') (eq this.nutrient 'Added Sugars'))))}}indent{{/if}}"
                 data-base-nutrient="{{this.nutrient}}"
                 data-base-val="{{this.amountPer100g}}"
                 data-base-unit="{{this.unit}}"
-                data-dv-daily="{{#if (eq this.nutrient 'Fat')}}78{{else}}{{#if (eq this.nutrient 'Saturated Fat')}}20{{else}}{{#if (eq this.nutrient 'Carbohydrates')}}275{{else}}{{#if (eq this.nutrient 'Sugars')}}50{{else}}{{#if (eq this.nutrient 'Protein')}}50{{else}}{{#if (eq this.nutrient 'Salt')}}6{{else}}100{{/if}}{{/if}}{{/if}}{{/if}}{{/if}}{{/if}}"
+                data-dv-daily="{{#if (eq this.nutrient 'Fat')}}78{{else}}{{#if (eq this.nutrient 'Saturated Fat')}}20{{else}}{{#if (eq this.nutrient 'Carbohydrates')}}275{{else}}{{#if (eq this.nutrient 'Sugars')}}50{{else}}{{#if (eq this.nutrient 'Added Sugars')}}50{{else}}{{#if (eq this.nutrient 'Fiber')}}28{{else}}{{#if (eq this.nutrient 'Protein')}}50{{else}}{{#if (eq this.nutrient 'Salt')}}6{{else}}{{#if (eq this.nutrient 'Sodium')}}2300{{else}}{{#if (eq this.nutrient 'Cholesterol')}}300{{else}}{{#if (eq this.nutrient 'Potassium')}}4700{{else}}{{#if (eq this.nutrient 'Calcium')}}1300{{else}}{{#if (eq this.nutrient 'Iron')}}18{{else}}{{#if (eq this.nutrient 'Vitamin D')}}20{{else}}{{#if (eq this.nutrient 'Vitamin C')}}90{{else}}{{#if (eq this.nutrient 'Vitamin B12')}}2.4{{else}}{{#if (eq this.nutrient 'Zinc')}}11{{else}}0{{/if}}{{/if}}{{/if}}{{/if}}{{/if}}{{/if}}{{/if}}{{/if}}{{/if}}{{/if}}{{/if}}{{/if}}{{/if}}{{/if}}{{/if}}{{/if}}{{/if}}"
               >
                 <div class="flex-grow pr-2">
                   <div class="flex items-center justify-between mb-1">

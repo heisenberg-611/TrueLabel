@@ -310,5 +310,42 @@ describe('IngredientAnalyzerService (Feature F03 Unit Tests)', () => {
       });
       expect(sugars?.amountPerServing).toBe(10);
     });
+
+    it('should append sanitized optional micronutrients/custom nutrients and ignore invalid or duplicate rows', () => {
+      const facts = service.buildNutritionFactsFromForm({
+        servingSize: '50',
+        nutrition_energy: '120',
+        extraNutritionName: ['Vitamin D', '  Added Sugars ', 'Fiber', 'vitamin d', 'InvalidNeg', 'Caffeine'],
+        extraNutritionAmount: ['2.5', '6', '4', '9', '-1', '80'],
+        extraNutritionUnit: ['mcg', 'g', 'g', 'mcg', 'mg', 'invalidUnit'],
+      });
+
+      expect(facts).toHaveLength(11); // 8 core + Vitamin D + Added Sugars + Caffeine
+
+      const vitD = facts.find((f) => f.nutrient === 'Vitamin D');
+      expect(vitD).toEqual({
+        nutrient: 'Vitamin D',
+        amountPer100g: 2.5,
+        amountPerServing: 1.25,
+        unit: 'mcg',
+      });
+
+      const addedSugars = facts.find((f) => f.nutrient === 'Added Sugars');
+      expect(addedSugars).toEqual({
+        nutrient: 'Added Sugars',
+        amountPer100g: 6,
+        amountPerServing: 3,
+        unit: 'g',
+      });
+
+      // Fallback invalid unit defaults cleanly to 'mg'
+      const caffeine = facts.find((f) => f.nutrient === 'Caffeine');
+      expect(caffeine).toEqual({
+        nutrient: 'Caffeine',
+        amountPer100g: 80,
+        amountPerServing: 40,
+        unit: 'mg',
+      });
+    });
   });
 });

@@ -103,4 +103,146 @@
       />
     </div>
   </div>
+
+  <!-- Optional Micronutrients, Fats & Custom Nutrition Declarations -->
+  <div
+    data-nutrition-builder
+    class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 space-y-3.5"
+  >
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+      <div>
+        <h3 class="text-xs font-bold text-slate-900 dark:text-slate-100">
+          Additional nutrients, vitamins &amp; minerals (optional)
+        </h3>
+        <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+          Add label items like Trans Fat, Added Sugars, Cholesterol, Sodium, Potassium, Calcium, Iron, Vitamin D, or any custom nutrient per 100g / 100ml.
+        </p>
+      </div>
+      <button
+        type="button"
+        data-add-extra-nutrient
+        class="tl-btn tl-btn-sm tl-btn-emerald-soft shrink-0 self-start sm:self-auto"
+      >
+        + Add custom nutrient
+      </button>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-1.5" aria-label="Quick-add nutrient presets">
+      <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mr-1">Quick add:</span>
+      <button type="button" data-nutrient-preset="Trans Fat" data-preset-unit="g" class="tl-btn tl-btn-xs tl-btn-secondary">Trans Fat (g)</button>
+      <button type="button" data-nutrient-preset="Added Sugars" data-preset-unit="g" class="tl-btn tl-btn-xs tl-btn-secondary">Added Sugars (g)</button>
+      <button type="button" data-nutrient-preset="Cholesterol" data-preset-unit="mg" class="tl-btn tl-btn-xs tl-btn-secondary">Cholesterol (mg)</button>
+      <button type="button" data-nutrient-preset="Sodium" data-preset-unit="mg" class="tl-btn tl-btn-xs tl-btn-secondary">Sodium (mg)</button>
+      <button type="button" data-nutrient-preset="Potassium" data-preset-unit="mg" class="tl-btn tl-btn-xs tl-btn-secondary">Potassium (mg)</button>
+      <button type="button" data-nutrient-preset="Calcium" data-preset-unit="mg" class="tl-btn tl-btn-xs tl-btn-secondary">Calcium (mg)</button>
+      <button type="button" data-nutrient-preset="Iron" data-preset-unit="mg" class="tl-btn tl-btn-xs tl-btn-secondary">Iron (mg)</button>
+      <button type="button" data-nutrient-preset="Vitamin D" data-preset-unit="mcg" class="tl-btn tl-btn-xs tl-btn-secondary">Vitamin D (mcg)</button>
+      <button type="button" data-nutrient-preset="Vitamin C" data-preset-unit="mg" class="tl-btn tl-btn-xs tl-btn-secondary">Vitamin C (mg)</button>
+      <button type="button" data-nutrient-preset="Vitamin B12" data-preset-unit="mcg" class="tl-btn tl-btn-xs tl-btn-secondary">Vitamin B12 (mcg)</button>
+      <button type="button" data-nutrient-preset="Zinc" data-preset-unit="mg" class="tl-btn tl-btn-xs tl-btn-secondary">Zinc (mg)</button>
+      <button type="button" data-nutrient-preset="Caffeine" data-preset-unit="mg" class="tl-btn tl-btn-xs tl-btn-secondary">Caffeine (mg)</button>
+    </div>
+
+    <div data-extra-nutrition-rows class="space-y-2.5">
+      {{#each extraNutritionRows}}
+        <div data-extra-nutrition-row class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end p-2.5 rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
+          <div class="sm:col-span-5">
+            <label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Nutrient name</label>
+            <input
+              type="text"
+              name="extraNutritionName[]"
+              maxlength="50"
+              value="{{this.nutrient}}"
+              placeholder="e.g. Vitamin C"
+              class="w-full min-h-[44px] sm:min-h-[38px] px-3 py-1.5 border border-slate-300 dark:border-slate-700 rounded-lg text-xs bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+            />
+          </div>
+          <div class="sm:col-span-3">
+            <label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Per 100g/ml</label>
+            <input
+              type="number"
+              name="extraNutritionAmount[]"
+              step="0.01"
+              min="0"
+              value="{{this.amountPer100g}}"
+              placeholder="0.00"
+              class="w-full min-h-[44px] sm:min-h-[38px] px-3 py-1.5 border border-slate-300 dark:border-slate-700 rounded-lg text-xs font-mono bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+            />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Unit</label>
+            <select
+              name="extraNutritionUnit[]"
+              class="w-full min-h-[44px] sm:min-h-[38px] px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 rounded-lg text-xs font-mono bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+            >
+              <option value="mg" {{#if (eq this.unit 'mg')}}selected{{/if}}>mg</option>
+              <option value="g" {{#if (eq this.unit 'g')}}selected{{/if}}>g</option>
+              <option value="mcg" {{#if (eq this.unit 'mcg')}}selected{{/if}}>mcg</option>
+              <option value="IU" {{#if (eq this.unit 'IU')}}selected{{/if}}>IU</option>
+              <option value="kcal" {{#if (eq this.unit 'kcal')}}selected{{/if}}>kcal</option>
+              <option value="kJ" {{#if (eq this.unit 'kJ')}}selected{{/if}}>kJ</option>
+              <option value="%" {{#if (eq this.unit '%')}}selected{{/if}}>%</option>
+            </select>
+          </div>
+          <div class="sm:col-span-2">
+            <button type="button" data-remove-extra-nutrient class="tl-btn tl-btn-sm tl-btn-danger-soft w-full" aria-label="Remove {{this.nutrient}}">
+              Remove
+            </button>
+          </div>
+        </div>
+      {{/each}}
+    </div>
+
+    <p data-extra-nutrition-empty class="text-[11px] text-slate-500 dark:text-slate-400 {{#if extraNutritionRows.length}}hidden{{/if}}">
+      No optional micronutrients or custom nutrients added yet. Select a preset chip above or click <strong class="font-semibold text-slate-700 dark:text-slate-300">+ Add custom nutrient</strong>.
+    </p>
+
+    <template data-extra-nutrition-template>
+      <div data-extra-nutrition-row class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end p-2.5 rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
+        <div class="sm:col-span-5">
+          <label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Nutrient name</label>
+          <input
+            type="text"
+            name="extraNutritionName[]"
+            maxlength="50"
+            placeholder="e.g. Vitamin C"
+            class="w-full min-h-[44px] sm:min-h-[38px] px-3 py-1.5 border border-slate-300 dark:border-slate-700 rounded-lg text-xs bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+          />
+        </div>
+        <div class="sm:col-span-3">
+          <label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Per 100g/ml</label>
+          <input
+            type="number"
+            name="extraNutritionAmount[]"
+            step="0.01"
+            min="0"
+            placeholder="0.00"
+            class="w-full min-h-[44px] sm:min-h-[38px] px-3 py-1.5 border border-slate-300 dark:border-slate-700 rounded-lg text-xs font-mono bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+          />
+        </div>
+        <div class="sm:col-span-2">
+          <label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Unit</label>
+          <select
+            name="extraNutritionUnit[]"
+            class="w-full min-h-[44px] sm:min-h-[38px] px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 rounded-lg text-xs font-mono bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+          >
+            <option value="mg">mg</option>
+            <option value="g">g</option>
+            <option value="mcg">mcg</option>
+            <option value="IU">IU</option>
+            <option value="kcal">kcal</option>
+            <option value="kJ">kJ</option>
+            <option value="%">%</option>
+          </select>
+        </div>
+        <div class="sm:col-span-2">
+          <button type="button" data-remove-extra-nutrient class="tl-btn tl-btn-sm tl-btn-danger-soft w-full" aria-label="Remove nutrient row">
+            Remove
+          </button>
+        </div>
+      </div>
+    </template>
+  </div>
 </div>
+
+<script src="/js/truelabel-nutrition-builder.js{{#if assetVersion}}?v={{assetVersion}}{{/if}}" defer></script>

@@ -443,6 +443,8 @@ export class IngredientAnalyzerService {
 
   /**
    * Build standardized Nutrition Facts array from HTML form submission body.
+   * Supports both the 8 mandatory statutory fields and any optional
+   * custom/micronutrient rows submitted via extraNutritionName/Amount/Unit.
    */
   buildNutritionFactsFromForm(body: Record<string, any>) {
     const servingSize = Number(body?.servingSize) || 100;
@@ -458,7 +460,7 @@ export class IngredientAnalyzerService {
       { key: 'nutrition_salt', name: 'Salt', unit: 'g' },
     ];
 
-    return specs.map((spec) => {
+    const coreFacts = specs.map((spec) => {
       const rawVal = body?.[spec.key];
       const amountPer100g =
         rawVal !== undefined && rawVal !== '' ? Number(rawVal) : 0;
@@ -471,6 +473,76 @@ export class IngredientAnalyzerService {
         unit: spec.unit,
       };
     });
+
+    const coreKeySet = new Set([
+      'energy',
+      'fat',
+      'total fat',
+      'saturated fat',
+      'carbohydrates',
+      'sugars',
+      'sugar',
+      'fiber',
+      'dietary fiber',
+      'protein',
+      'salt',
+    ]);
+    const allowedUnits = new Set(['g', 'mg', 'mcg', 'IU', 'kcal', 'kJ', '%']);
+    const toArray = (val: any): any[] =>
+      Array.isArray(val) ? val : val !== undefined && val !== null ? [val] : [];
+
+    const extraNames = toArray(
+      body?.extraNutritionName ?? body?.['extraNutritionName[]'],
+    );
+    const extraAmounts = toArray(
+      body?.extraNutritionAmount ?? body?.['extraNutritionAmount[]'],
+    );
+    const extraUnits = toArray(
+      body?.extraNutritionUnit ?? body?.['extraNutritionUnit[]'],
+    );
+
+    const seenExtraNames = new Set<string>();
+    const extraFacts: Array<{
+      nutrient: string;
+      amountPer100g: number;
+      amountPerServing: number;
+      unit: string;
+    }> = [];
+
+    for (let i = 0; i < extraNames.length; i++) {
+      const cleanedName = String(extraNames[i] ?? '')
+        .trim()
+        .replace(/\s+/g, ' ')
+        .slice(0, 50);
+      const normalizedKey = cleanedName.toLowerCase();
+      if (!cleanedName || coreKeySet.has(normalizedKey) || seenExtraNames.has(normalizedKey)) {
+        continue;
+      }
+
+      const rawAmount = extraAmounts[i];
+      if (rawAmount === undefined || rawAmount === null || String(rawAmount).trim() === '') {
+        continue;
+      }
+      const parsedAmount = Number(rawAmount);
+      if (!Number.isFinite(parsedAmount) || parsedAmount < 0) {
+        continue;
+      }
+
+      const rawUnit = String(extraUnits[i] ?? 'mg').trim();
+      const unit = allowedUnits.has(rawUnit) ? rawUnit : 'mg';
+      const amountPerServing =
+        Math.round(((parsedAmount * servingSize) / 100) * 100) / 100;
+
+      seenExtraNames.add(normalizedKey);
+      extraFacts.push({
+        nutrient: cleanedName,
+        amountPer100g: parsedAmount,
+        amountPerServing,
+        unit,
+      });
+    }
+
+    return [...coreFacts, ...extraFacts];
   }
 
   private filterApplicableRules(

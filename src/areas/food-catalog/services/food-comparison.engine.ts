@@ -244,7 +244,7 @@ const STATUTORY_NUTRIENT_SPECS: NutrientSpec[] = [
   { key: 'fat', label: 'Total Fat', pattern: /^(?:total\s*)?fat$/i, unit: 'g', direction: 'lower', decimals: 1 },
   { key: 'saturated_fat', label: 'Saturated Fat', pattern: /saturated\s*fat/i, unit: 'g', direction: 'lower', decimals: 1 },
   { key: 'carbohydrates', label: 'Carbohydrates', pattern: /carbohydrat/i, unit: 'g', direction: 'neutral', decimals: 1 },
-  { key: 'sugars', label: 'Sugars', pattern: /sugar/i, unit: 'g', direction: 'lower', decimals: 1 },
+  { key: 'sugars', label: 'Sugars', pattern: /^(?:total\s*)?sugars?$/i, unit: 'g', direction: 'lower', decimals: 1 },
   { key: 'fiber', label: 'Dietary Fiber', pattern: /fiber|fibre/i, unit: 'g', direction: 'higher', decimals: 1 },
   { key: 'protein', label: 'Protein', pattern: /protein/i, unit: 'g', direction: 'higher', decimals: 1 },
   { key: 'salt', label: 'Salt / Sodium eq.', pattern: /^salt$/i, unit: 'g', direction: 'lower', decimals: 2 },
@@ -629,11 +629,143 @@ export class FoodComparisonEngine {
       };
     });
 
-    const sugarsRow = rows.find((r) => r.key === 'sugars');
-    const proteinRow = rows.find((r) => r.key === 'protein');
+      const sugarLeaderCell = rows
+        .find((r) => r.key === 'sugars')
+        ?.cells.find((c) => c.isLeader || c.isTiedTop);
+      const proteinLeaderCell = rows
+        .find((r) => r.key === 'protein')
+        ?.cells.find((c) => c.isLeader || c.isTiedTop);
 
-    const sugarLeaderCell = sugarsRow?.cells.find((c) => c.isLeader || c.isTiedTop);
-    const proteinLeaderCell = proteinRow?.cells.find((c) => c.isLeader || c.isTiedTop);
+      // Append any extra non-core nutrients (e.g. Trans Fat, Added Sugars, Vitamins, Minerals) declared on compared foods
+      const coreMatchedNames = new Set([
+        'energy',
+        'calories',
+        'fat',
+        'total fat',
+        'saturated fat',
+        'carbohydrates',
+        'sugar',
+        'sugars',
+        'total sugar',
+        'total sugars',
+        'fiber',
+        'dietary fiber',
+        'fibre',
+        'protein',
+        'salt',
+      ]);
+
+      const extraNutrients = new Map<
+        string,
+        { label: string; unit: string; direction: 'lower' | 'higher' | 'neutral' }
+      >();
+
+      for (const cand of candidates) {
+        for (const fact of cand.product.nutritionFacts || []) {
+          const cleanName = String(fact.nutrient || '').trim();
+          const key = cleanName.toLowerCase();
+          if (!cleanName || coreMatchedNames.has(key)) continue;
+          if (!extraNutrients.has(key)) {
+            const direction: 'lower' | 'higher' | 'neutral' =
+              /trans\s*fat|added\s*sugar|cholesterol|sodium/i.test(key)
+                ? 'lower'
+                : /vitamin|calcium|iron|potassium|zinc|omega|magnesium/i.test(key)
+                  ? 'higher'
+                  : 'neutral';
+            extraNutrients.set(key, {
+              label: cleanName,
+              unit: fact.unit || 'mg',
+              direction,
+            });
+          }
+        }
+      }
+
+      extraNutrients.forEach((meta, key) => {
+        const rawPerProduct = candidates.map((c) => {
+          const fact = (c.product.nutritionFacts || []).find(
+            (f) => String(f.nutrient || '').trim().toLowerCase() === key,
+          );
+          const rawVal =
+            fact && fact.amountPer100g !== null && fact.amountPer100g !== undefined
+              ? Number(fact.amountPer100g)
+              : null;
+          return {
+            productId: c.product.id,
+            unitBase: c.product.servingUnit || 'g',
+            unit: fact?.unit || meta.unit,
+            value: rawVal !== null && Number.isFinite(rawVal) ? rawVal : null,
+          };
+        });
+
+        const declaredValues = rawPerProduct
+          .map((e) => e.value)
+          .filter((v): v is number => v !== null);
+        if (declaredValues.length === 0) return;
+
+        let targetVal: number | null = null;
+        let allTied = false;
+        let leaderCount = 0;
+
+        if (declaredValues.length >= 2 && meta.direction !== 'neutral') {
+          const minVal = Math.min(...declaredValues);
+          const maxVal = Math.max(...declaredValues);
+          if (Math.abs(maxVal - minVal) < 0.0001) {
+            allTied = true;
+          } else {
+            targetVal = meta.direction === 'lower' ? minVal : maxVal;
+            leaderCount = declaredValues.filter(
+              (v) => Math.abs(v - targetVal!) < 0.0001,
+            ).length;
+          }
+        }
+
+        rows.push({
+          key: `extra_${key.replace(/[^a-z0-9]+/g, '_')}`,
+          label: meta.label,
+          unit: meta.unit,
+          direction: meta.direction,
+          hasDeclaredValues: true,
+          allTied,
+          missingCount: rawPerProduct.length - declaredValues.length,
+          cells: rawPerProduct.map((entry) => {
+            if (entry.value === null) {
+              return {
+                productId: entry.productId,
+                declared: false,
+                rawValue: null,
+                displayValue: 'Not declared',
+                unit: entry.unit,
+                perBaseLabel: `per 100 ${entry.unitBase}`,
+                isLeader: false,
+                isTiedTop: false,
+                leaderLabel: null,
+              };
+            }
+            const isTop = targetVal !== null && Math.abs(entry.value - targetVal) < 0.0001;
+            const formatted = Number(entry.value.toFixed(2)).toString();
+            return {
+              productId: entry.productId,
+              declared: true,
+              rawValue: entry.value,
+              displayValue: `${formatted} ${entry.unit}`,
+              unit: entry.unit,
+              perBaseLabel: `per 100 ${entry.unitBase}`,
+              isLeader: isTop && leaderCount === 1,
+              isTiedTop: isTop && leaderCount > 1,
+              leaderLabel: isTop
+                ? leaderCount > 1
+                  ? meta.direction === 'lower'
+                    ? 'Tied lowest'
+                    : 'Tied highest'
+                  : meta.direction === 'lower'
+                    ? 'Lowest'
+                    : 'Highest'
+                : null,
+            };
+          }),
+        });
+      });
 
     const lowestSugarProduct = sugarLeaderCell
       ? candidates.find((c) => c.product.id === sugarLeaderCell.productId)?.product.name ||
