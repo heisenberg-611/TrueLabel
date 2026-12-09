@@ -261,14 +261,14 @@
                   </div>
                   <div class="flex flex-wrap items-center gap-2">
                     <form action="/community/reviews/{{this.id}}/toggle-visibility" method="POST" class="inline">
-                      <input type="hidden" name="_csrf" value="{{../../csrfToken}}">
+                      <input type="hidden" name="_csrf" value="{{@root.csrfToken}}">
                       <input type="hidden" name="visibility" value="{{#if (eq this.visibility 'hidden')}}visible{{else}}hidden{{/if}}">
                       <button type="submit" class="tl-btn tl-btn-xs tl-btn-secondary">
                         {{#if (eq this.visibility 'hidden')}}Restore to feed{{else}}Hide from feed{{/if}}
                       </button>
                     </form>
                     <form action="/community/reviews/{{this.id}}/admin-delete" method="POST" onsubmit="return confirm('Permanently delete review #{{this.id}}? Ratings will be recalculated immediately.');" class="inline">
-                      <input type="hidden" name="_csrf" value="{{../../csrfToken}}">
+                      <input type="hidden" name="_csrf" value="{{@root.csrfToken}}">
                       <button type="submit" class="tl-btn tl-btn-xs tl-btn-danger-soft">
                         Delete review
                       </button>
