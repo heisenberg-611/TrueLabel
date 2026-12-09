@@ -70,7 +70,7 @@ class TrueLabelIngredientInspector {
         <span class="font-bold text-white text-[13px] tracking-tight">${name}</span>
         <div class="flex items-center gap-1.5 shrink-0">
           ${hazardBadge}
-          <button type="button" class="truelabel-hud-close text-slate-300 hover:text-white text-xs px-2 py-1 rounded bg-white/10 cursor-pointer" aria-label="Close HUD" title="Close">✕</button>
+          <button type="button" class="truelabel-hud-close min-h-[32px] min-w-[32px] inline-flex items-center justify-center rounded-md bg-white/10 hover:bg-white/20 text-slate-200 hover:text-white text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 cursor-pointer" aria-label="Close HUD" title="Close">✕</button>
         </div>
       </div>
       <div class="space-y-1 text-[11px] text-slate-300">

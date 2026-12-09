@@ -46,14 +46,12 @@
 
   function syncReactionUi(postKey, liked, count) {
     var railBtnClassActive =
-      'min-h-[44px] min-w-[44px] flex flex-col items-center justify-center rounded-lg transition-colors text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60';
+      'min-h-[44px] min-w-[44px] flex flex-col items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60';
     var railBtnClassIdle =
-      'min-h-[44px] min-w-[44px] flex flex-col items-center justify-center rounded-lg transition-colors text-slate-500 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-800 hover:text-emerald-700 dark:hover:text-emerald-400';
+      'min-h-[44px] min-w-[44px] flex flex-col items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 text-slate-500 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-800 hover:text-emerald-700 dark:hover:text-emerald-400';
 
-    var barBtnClassActive =
-      'min-h-[44px] px-4 py-2 rounded-lg border text-xs font-bold transition-colors bg-emerald-50 dark:bg-emerald-950/50 border-emerald-600 text-emerald-800 dark:text-emerald-300';
-    var barBtnClassIdle =
-      'min-h-[44px] px-4 py-2 rounded-lg border text-xs font-bold transition-colors bg-white dark:bg-slate-950 border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800';
+    var barBtnClassActive = 'tl-btn tl-btn-emerald-soft';
+    var barBtnClassIdle = 'tl-btn tl-btn-secondary';
 
     document
       .querySelectorAll('form[data-optimistic-reaction="' + postKey + '"]')
@@ -136,8 +134,8 @@
       btn.setAttribute('data-watching', String(nextWatching));
       btn.textContent = nextWatching ? 'Watching' : 'Watch food';
       btn.className = nextWatching
-        ? 'min-h-[44px] inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-2 rounded-md border transition-colors border-emerald-600 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100'
-        : 'min-h-[44px] inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-2 rounded-md border transition-colors border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-emerald-600';
+        ? 'tl-btn tl-btn-emerald-soft border-emerald-600 dark:border-emerald-500'
+        : 'tl-btn tl-btn-secondary';
 
       sendJsonPost(form, { productId: Number(prodInput.value) })
         .then(function (data) {
@@ -207,7 +205,7 @@
             if (dot) dot.remove();
           }
           form.innerHTML =
-            '<span class="text-xs text-slate-400 dark:text-slate-500 px-2">Read</span>';
+            '<span class="min-h-[44px] sm:min-h-[36px] inline-flex items-center text-xs font-semibold text-slate-400 dark:text-slate-500 px-3">Read</span>';
           document.querySelectorAll('[data-unread-badge]').forEach(function (el) {
             var count = Math.max(0, Number(el.textContent) - 1);
             if (count === 0) el.remove();

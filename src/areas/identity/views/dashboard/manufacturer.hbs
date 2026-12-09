@@ -25,21 +25,21 @@
     <div class="flex flex-wrap items-center gap-2.5">
       <a
         href="/catalog/manage/create"
-        class="px-4 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg text-xs font-semibold transition-colors flex items-center gap-2 shadow-sm"
+        class="tl-btn tl-btn-primary gap-2"
       >
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
         Register food product
       </a>
       <a
         href="/safety/documents/upload"
-        class="px-4 py-2.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-semibold transition-colors flex items-center gap-2"
+        class="tl-btn tl-btn-secondary gap-2"
       >
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
         Upload certificate
       </a>
       <a
         href="/safety/licence/verify"
-        class="px-4 py-2.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-semibold transition-colors"
+        class="tl-btn tl-btn-secondary"
       >
         Verify licence
       </a>
@@ -88,16 +88,16 @@
         {{else}}
           <div class="py-8 text-center text-slate-500">
             <p class="text-xs">No statutory licence linked to this enterprise account.</p>
-            <a href="/safety/licence/verify" class="text-xs font-semibold text-emerald-700 hover:text-emerald-900 underline mt-2 inline-block">
+            <a href="/safety/licence/verify" class="tl-btn tl-btn-sm tl-btn-emerald-soft mt-3">
               Verify licence now
             </a>
           </div>
         {{/if}}
       </div>
 
-      <div class="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-xs">
+      <div class="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
         <span class="text-slate-400">Statutory authority: BSTI / FDA Registered</span>
-        <a href="/safety/licence/verify" class="font-semibold text-slate-700 hover:text-slate-900 underline">
+        <a href="/safety/licence/verify" class="tl-btn tl-btn-sm tl-btn-subtle">
           Check verification registry
         </a>
       </div>
@@ -112,7 +112,7 @@
             <h2 class="text-sm font-bold text-slate-900">Safety accreditations</h2>
             <p class="text-xs text-slate-400">{{documentStats.total}} documents submitted for audit</p>
           </div>
-          <a href="/safety/documents" class="text-xs font-semibold text-slate-600 hover:text-slate-900 underline">
+          <a href="/safety/documents" class="tl-btn tl-btn-sm tl-btn-subtle">
             View all
           </a>
         </div>
@@ -141,7 +141,7 @@
         </div>
         <a
           href="/catalog/manage/create"
-          class="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold transition-colors"
+          class="tl-btn tl-btn-sm tl-btn-dark"
         >
           Add food
         </a>
@@ -158,7 +158,7 @@
       </div>
       <a
         href="/catalog/manage/create"
-        class="self-start sm:self-auto px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold transition-colors"
+        class="self-start sm:self-auto tl-btn tl-btn-sm tl-btn-dark"
       >
         Add food product
       </a>
@@ -200,10 +200,12 @@
                     {{this.status}}
                   </span>
                 </td>
-                <td class="px-6 py-4 text-right space-x-3">
-                  <a href="/catalog/product/{{this.id}}" class="text-slate-600 hover:text-slate-900 font-semibold underline">View</a>
-                  <a href="/community/products/{{this.id}}/reviews" class="text-slate-700 hover:text-slate-950 font-semibold underline">Reviews</a>
-                  <a href="/catalog/manage/{{this.id}}/edit" class="text-emerald-700 hover:text-emerald-900 font-semibold underline">Edit</a>
+                <td class="px-6 py-4 text-right">
+                  <div class="inline-flex items-center justify-end gap-1.5">
+                    <a href="/catalog/product/{{this.id}}" class="tl-btn tl-btn-xs tl-btn-subtle">View</a>
+                    <a href="/community/products/{{this.id}}/reviews" class="tl-btn tl-btn-xs tl-btn-secondary">Reviews</a>
+                    <a href="/catalog/manage/{{this.id}}/edit" class="tl-btn tl-btn-xs tl-btn-emerald-soft">Edit</a>
+                  </div>
                 </td>
               </tr>
             {{/each}}
@@ -218,7 +220,7 @@
         </p>
         <a
           href="/catalog/manage/create"
-          class="inline-block px-4 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg text-xs font-semibold transition-colors"
+          class="tl-btn tl-btn-primary"
         >
           Register first product
         </a>
@@ -247,7 +249,7 @@
               </div>
               <p class="text-slate-600 max-w-2xl">{{this.comment}}</p>
             </div>
-            <a href="/community/products/{{this.productId}}/reviews" class="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-md font-semibold flex-shrink-0 transition-colors">
+            <a href="/community/products/{{this.productId}}/reviews" class="tl-btn tl-btn-sm tl-btn-dark shrink-0">
               {{#if this.manufacturerReply}}Update reply{{else}}Reply to review{{/if}}
             </a>
           </div>

@@ -1,3 +1,77 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer components {
+  /* ==========================================================================
+     TrueLabel Unified Button System
+     Consistent dimensions, visible tactile boundaries, accessible 44px touch
+     targets, crisp dark-mode contrast, and unified focus-visible rings.
+     ========================================================================== */
+
+  .tl-btn {
+    @apply inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded-lg border border-transparent text-xs font-bold leading-tight whitespace-nowrap select-none cursor-pointer transition-all duration-150 no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-950 active:translate-y-[0.5px] disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none;
+  }
+
+  /* Size scale */
+  .tl-btn-lg {
+    @apply min-h-[46px] px-5 py-2.5 text-[13px] rounded-lg;
+  }
+
+  .tl-btn-sm {
+    @apply min-h-[44px] sm:min-h-[36px] px-3 py-1.5 text-xs rounded-lg;
+  }
+
+  .tl-btn-xs {
+    @apply min-h-[40px] sm:min-h-[32px] px-2.5 py-1 text-[11px] rounded-md;
+  }
+
+  .tl-btn-icon {
+    @apply min-h-[44px] min-w-[44px] sm:min-h-[38px] sm:min-w-[38px] p-2 rounded-lg;
+  }
+
+  .tl-btn-pill {
+    @apply rounded-full;
+  }
+
+  /* Semantic visual variants (all share 1px border for exact sibling height parity) */
+  .tl-btn-primary {
+    @apply bg-emerald-700 border-emerald-700 text-white shadow-sm hover:bg-emerald-800 hover:border-emerald-800 dark:bg-emerald-600 dark:border-emerald-600 dark:hover:bg-emerald-500 dark:hover:border-emerald-500;
+  }
+
+  .tl-btn-forest {
+    @apply bg-ff-forest border-ff-forest text-white shadow-sm hover:bg-emerald-900 hover:border-emerald-900 dark:bg-emerald-600 dark:border-emerald-600 dark:hover:bg-emerald-500 dark:hover:border-emerald-500;
+  }
+
+  .tl-btn-dark {
+    @apply bg-slate-900 border-slate-900 text-white shadow-sm hover:bg-slate-800 hover:border-slate-800 dark:bg-slate-100 dark:border-slate-100 dark:text-slate-900 dark:hover:bg-white dark:hover:border-white;
+  }
+
+  .tl-btn-secondary {
+    @apply bg-white border-slate-300 text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:bg-slate-50 hover:border-slate-400 hover:text-slate-950 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100 dark:hover:bg-slate-700 dark:hover:border-slate-600;
+  }
+
+  .tl-btn-subtle {
+    @apply bg-slate-100/80 border-slate-200 text-slate-700 hover:bg-slate-200/80 hover:border-slate-300 hover:text-slate-950 dark:bg-slate-800/75 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:border-slate-600 dark:hover:text-white;
+  }
+
+  .tl-btn-emerald-soft {
+    @apply bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-100 hover:border-emerald-300 dark:bg-emerald-950/50 dark:border-emerald-800 dark:text-emerald-300 dark:hover:bg-emerald-900/60 dark:hover:border-emerald-700;
+  }
+
+  .tl-btn-danger {
+    @apply bg-rose-700 border-rose-700 text-white shadow-sm hover:bg-rose-800 hover:border-rose-800 dark:bg-rose-600 dark:border-rose-600 dark:hover:bg-rose-500 dark:hover:border-rose-500;
+  }
+
+  .tl-btn-danger-soft {
+    @apply bg-rose-50 border-rose-200 text-rose-800 hover:bg-rose-100 hover:border-rose-300 dark:bg-rose-950/45 dark:border-rose-800 dark:text-rose-300 dark:hover:bg-rose-950/75 dark:hover:border-rose-700;
+  }
+
+  .tl-btn-amber-soft {
+    @apply bg-amber-50 border-amber-200 text-amber-900 hover:bg-amber-100 hover:border-amber-300 dark:bg-amber-950/45 dark:border-amber-800 dark:text-amber-300 dark:hover:bg-amber-900/65 dark:hover:border-amber-700;
+  }
+
+  .tl-btn-indigo-soft {
+    @apply bg-indigo-50 border-indigo-200 text-indigo-800 hover:bg-indigo-100 hover:border-indigo-300 dark:bg-indigo-950/45 dark:border-indigo-800 dark:text-indigo-300 dark:hover:bg-indigo-900/65 dark:hover:border-indigo-700;
+  }
+}

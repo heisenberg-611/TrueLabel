@@ -26,7 +26,7 @@
       <div class="flex flex-wrap items-start gap-2 text-xs">
         {{#if @root.canReply}}
           <details class="inline-block">
-            <summary class="min-h-[44px] inline-flex items-center px-3 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-emerald-600 dark:hover:border-emerald-500 font-semibold cursor-pointer list-none">
+            <summary class="tl-btn tl-btn-sm tl-btn-secondary">
               Reply
             </summary>
             <form method="post" action="/community/posts/{{@root.post.id}}/comments" class="mt-2.5 w-full max-w-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg p-3 space-y-2.5">
@@ -43,7 +43,7 @@
                   class="mt-1.5 block w-full border border-slate-300 dark:border-slate-700 rounded-lg p-2.5 text-sm font-normal bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-600"
                 ></textarea>
               </label>
-              <button class="min-h-[44px] px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition-colors">
+              <button type="submit" class="tl-btn tl-btn-primary">
                 Post reply
               </button>
             </form>
@@ -52,7 +52,7 @@
 
         {{#if @root.user}}
           <details class="inline-block">
-            <summary class="min-h-[44px] inline-flex items-center px-3 py-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-rose-700 dark:hover:text-rose-400 font-semibold cursor-pointer list-none">
+            <summary class="tl-btn tl-btn-sm tl-btn-subtle">
               Report
             </summary>
             <form method="post" action="/community/posts/{{@root.post.id}}/flag" class="mt-2 flex flex-col sm:flex-row gap-2 max-w-xl">
@@ -66,7 +66,7 @@
                 placeholder="Reason for reporting this reply"
                 class="min-h-[44px] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 flex-1 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
               >
-              <button class="min-h-[44px] px-4 py-2 rounded-lg border border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-300 font-bold shrink-0">
+              <button type="submit" class="tl-btn tl-btn-danger-soft shrink-0">
                 Submit report
               </button>
             </form>
@@ -76,7 +76,7 @@
         {{#if canDelete}}
           <form method="post" action="/community/posts/{{@root.post.id}}/comments/{{id}}/delete" class="inline-block">
             <input type="hidden" name="_csrf" value="{{@root.csrfToken}}">
-            <button class="min-h-[44px] px-3 py-1.5 text-rose-700 dark:text-rose-400 font-semibold hover:underline">
+            <button type="submit" class="tl-btn tl-btn-sm tl-btn-danger-soft">
               Remove
             </button>
           </form>

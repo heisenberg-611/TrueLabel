@@ -49,7 +49,7 @@
             <div class="text-[10px] uppercase font-bold text-slate-600 dark:text-slate-300">Flagged</div>
           </a>
         </div>
-        <a href="/personal/profile" class="min-h-[44px] inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-slate-950 hover:bg-slate-800 dark:bg-emerald-700 dark:hover:bg-emerald-600 text-white font-bold text-xs uppercase tracking-wider text-center transition-colors shadow-sm">
+        <a href="/personal/profile" class="tl-btn tl-btn-dark">
           Update Allergen Profile
         </a>
       </div>
@@ -80,11 +80,11 @@
           <div class="text-[10px] uppercase font-bold text-slate-500">Submitted Certs</div>
         </div>
         <div class="flex flex-col gap-2">
-          <a href="/catalog/manage/create" class="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs uppercase tracking-wider text-center transition-colors shadow-sm inline-flex items-center justify-center gap-1.5">
+          <a href="/catalog/manage/create" class="tl-btn tl-btn-primary">
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
             <span>Register New Product</span>
           </a>
-          <a href="/safety/documents/upload" class="px-4 py-2.5 rounded-xl bg-white border border-emerald-700 text-emerald-800 hover:bg-emerald-50 font-bold text-xs uppercase tracking-wider text-center transition-colors inline-flex items-center justify-center gap-1.5">
+          <a href="/safety/documents/upload" class="tl-btn tl-btn-secondary border-emerald-700 text-emerald-800 dark:border-emerald-600 dark:text-emerald-300">
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
             <span>Upload Compliance Doc</span>
           </a>
@@ -122,7 +122,7 @@
             <div class="text-[10px] uppercase font-bold text-slate-500">Approved</div>
           </div>
         </div>
-        <a href="/safety/documents?status=pending" class="px-5 py-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs uppercase tracking-wider text-center transition-colors shadow-sm whitespace-nowrap">
+        <a href="/safety/documents?status=pending" class="tl-btn bg-amber-600 border-amber-600 hover:bg-amber-700 hover:border-amber-700 text-white shadow-sm">
           Open Audit Queue ({{stats.pendingDocs}})
         </a>
       </div>
@@ -159,17 +159,17 @@
           </div>
         </div>
         <div class="flex flex-col sm:flex-row flex-wrap gap-2">
-          <a href="/dashboard/admin" class="min-h-[44px] px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs uppercase tracking-wider text-center inline-flex items-center justify-center transition-colors shadow-sm whitespace-nowrap">
+          <a href="/dashboard/admin" class="tl-btn tl-btn-dark">
             Admin Console
           </a>
-          <a href="/admin/rules" class="min-h-[44px] px-4 py-2.5 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white font-bold text-xs uppercase tracking-wider text-center inline-flex items-center justify-center transition-colors shadow-sm whitespace-nowrap">
+          <a href="/admin/rules" class="tl-btn bg-indigo-700 border-indigo-700 hover:bg-indigo-800 text-white shadow-sm dark:bg-indigo-600 dark:border-indigo-600 dark:hover:bg-indigo-500">
             Food Rules
           </a>
-          <a href="/admin/scoring" class="min-h-[44px] px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs uppercase tracking-wider text-center inline-flex items-center justify-center transition-colors shadow-sm whitespace-nowrap">
+          <a href="/admin/scoring" class="tl-btn tl-btn-primary">
             Score Weights
           </a>
-          <a href="/catalog/manage/create" class="min-h-[44px] px-4 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-800 hover:bg-slate-50 font-bold text-xs uppercase tracking-wider text-center transition-colors whitespace-nowrap inline-flex items-center justify-center gap-1.5">
-            <svg class="w-3.5 h-3.5 text-slate-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
+          <a href="/catalog/manage/create" class="tl-btn tl-btn-secondary">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
             <span>Add Food</span>
           </a>
         </div>
@@ -212,7 +212,7 @@
           </div>
           <button
             type="submit"
-            class="min-h-[44px] px-6 py-2.5 bg-ff-orange hover:bg-amber-400 text-slate-950 font-extrabold text-xs rounded-xl sm:rounded-full transition-colors flex items-center justify-center gap-2 whitespace-nowrap shadow-sm"
+            class="tl-btn px-6 bg-ff-orange border-ff-orange hover:bg-amber-400 hover:border-amber-400 text-slate-950 font-extrabold rounded-xl sm:rounded-full shadow-sm"
           >
             <span>Inspect catalog</span>
           </button>
@@ -232,18 +232,18 @@
 
       <!-- Primary Action Buttons (44px Accessible Touch Targets) -->
       <div class="flex flex-wrap items-center gap-2.5 pt-1">
-        <a href="/catalog/scan" class="min-h-[44px] flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-ff-forest hover:bg-emerald-900 text-white font-bold text-xs transition-colors shadow-sm">
+        <a href="/catalog/scan" class="tl-btn tl-btn-forest tl-btn-pill px-5 gap-2">
           <svg class="w-4 h-4 text-ff-lime" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7V5a2 2 0 012-2h2m10 0h2a2 2 0 012 2v2m0 10v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 9v6m3-6v6m3-6v6m3-6v6"/></svg>
           <span>Scan barcode or label</span>
         </a>
-        <a href="/catalog" class="min-h-[44px] flex items-center justify-center px-5 py-2.5 rounded-full bg-slate-900 dark:bg-slate-800 text-white hover:bg-slate-800 dark:hover:bg-slate-700 font-bold text-xs transition-colors shadow-sm">
+        <a href="/catalog" class="tl-btn tl-btn-dark tl-btn-pill px-5">
           Browse foods ({{stats.products}})
         </a>
-        <a href="/safety/licence/verify" class="min-h-[44px] flex items-center justify-center px-5 py-2.5 rounded-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 font-bold text-xs transition-colors shadow-sm">
+        <a href="/safety/licence/verify" class="tl-btn tl-btn-secondary tl-btn-pill px-5">
           Verify licence
         </a>
         {{#if user}}
-          <a href="/personal/profile" class="min-h-[44px] flex items-center justify-center px-5 py-2.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 font-bold text-xs transition-colors">
+          <a href="/personal/profile" class="tl-btn tl-btn-emerald-soft tl-btn-pill px-5">
             My allergen profile
           </a>
         {{/if}}
@@ -627,7 +627,7 @@
               Ranked strictly from highest to lowest 0&ndash;100 Food Quality Score across the active catalog.
             </p>
           </div>
-          <a href="/catalog?sort=score_desc" class="text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:underline shrink-0">
+          <a href="/catalog?sort=score_desc" class="tl-btn tl-btn-sm tl-btn-emerald-soft shrink-0">
             Full leaderboard
           </a>
         </div>
@@ -665,7 +665,7 @@
             Jump straight into audited categories with custom rule sets and allergen filters.
           </p>
         </div>
-        <a href="/catalog" class="text-xs font-bold text-ff-forest dark:text-ff-lime hover:underline">
+        <a href="/catalog" class="tl-btn tl-btn-sm tl-btn-secondary">
           Open full catalog
         </a>
       </div>
@@ -772,7 +772,7 @@
       />
       <button
         type="submit"
-        class="min-h-[44px] px-6 py-3 bg-ff-forest hover:bg-emerald-900 text-white font-bold text-xs rounded-xl transition-colors whitespace-nowrap shadow-sm"
+        class="tl-btn tl-btn-forest px-6"
       >
         Verify credential
       </button>
@@ -809,7 +809,7 @@
           </p>
         </div>
         <div class="pt-4 border-t border-slate-100 dark:border-slate-800">
-          <a href="/catalog" class="text-xs font-bold text-ff-forest dark:text-ff-lime hover:underline font-sans">
+          <a href="/catalog" class="tl-btn tl-btn-sm tl-btn-emerald-soft">
             Explore consumer catalog
           </a>
         </div>
@@ -826,7 +826,7 @@
           </p>
         </div>
         <div class="pt-4 border-t border-slate-100 dark:border-slate-800">
-          <a href="/safety/documents/upload" class="text-xs font-bold text-blue-700 dark:text-blue-400 hover:underline font-sans">
+          <a href="/safety/documents/upload" class="tl-btn tl-btn-sm bg-blue-50 border-blue-200 text-blue-800 hover:bg-blue-100 dark:bg-blue-950/50 dark:border-blue-800 dark:text-blue-300 dark:hover:bg-blue-900/60">
             Submit safety certificates
           </a>
         </div>
@@ -843,7 +843,7 @@
           </p>
         </div>
         <div class="pt-4 border-t border-slate-100 dark:border-slate-800">
-          <a href="/safety/documents" class="text-xs font-bold text-amber-800 dark:text-amber-400 hover:underline font-sans">
+          <a href="/safety/documents" class="tl-btn tl-btn-sm tl-btn-amber-soft">
             Inspect safety documents
           </a>
         </div>

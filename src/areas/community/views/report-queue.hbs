@@ -18,10 +18,10 @@
       </p>
     </div>
     <div class="flex flex-wrap items-center gap-2.5">
-      <a href="/dashboard" class="px-4 py-2.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-semibold transition-colors">
+      <a href="/dashboard" class="tl-btn tl-btn-secondary">
         Return to dashboard
       </a>
-      <a href="/safety/documents" class="px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold transition-colors">
+      <a href="/safety/documents" class="tl-btn tl-btn-dark">
         Safety documents registry
       </a>
     </div>
@@ -74,11 +74,11 @@
         <option value="mislabelled" {{#if (eq selectedCategory 'mislabelled')}}selected{{/if}}>Misleading label</option>
       </select>
     </div>
-    <button type="submit" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white font-semibold rounded-md transition-colors">
+    <button type="submit" class="tl-btn tl-btn-dark">
       Apply filters
     </button>
     {{#if (or (ne selectedStatus 'all') (ne selectedCategory 'all'))}}
-      <a href="/community/reports/queue" class="py-2 text-slate-600 hover:text-slate-950 font-semibold underline">
+      <a href="/community/reports/queue" class="tl-btn tl-btn-secondary">
         Clear filters
       </a>
     {{/if}}
@@ -132,7 +132,8 @@
                     <a
                       href="/community/reports/{{this.id}}/evidence"
                       target="_blank"
-                      class="inline-block mt-2 font-semibold text-emerald-700 hover:text-emerald-900 underline"
+                      rel="noopener noreferrer"
+                      class="tl-btn tl-btn-xs tl-btn-emerald-soft mt-2"
                     >
                       Inspect private photo evidence
                     </a>
@@ -149,12 +150,12 @@
                   <form action="/community/reports/{{this.id}}/status" method="POST" class="inline-flex items-center gap-1.5">
                     <input type="hidden" name="_csrf" value="{{../csrfToken}}">
                     <label for="report-{{this.id}}" class="sr-only">Update status</label>
-                    <select id="report-{{this.id}}" name="status" class="border border-slate-300 rounded px-2 py-1.5 text-xs bg-white">
+                    <select id="report-{{this.id}}" name="status" class="min-h-[44px] sm:min-h-[36px] border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100">
                       <option value="investigating" {{#if (eq this.status 'investigating')}}selected{{/if}}>Investigating</option>
                       <option value="resolved" {{#if (eq this.status 'resolved')}}selected{{/if}}>Resolved</option>
                       <option value="dismissed" {{#if (eq this.status 'dismissed')}}selected{{/if}}>Dismissed</option>
                     </select>
-                    <button type="submit" class="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded text-xs font-semibold transition-colors">
+                    <button type="submit" class="tl-btn tl-btn-sm tl-btn-dark">
                       Update
                     </button>
                   </form>

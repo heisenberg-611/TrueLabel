@@ -17,13 +17,13 @@
     <div class="flex flex-wrap items-center gap-2 shrink-0">
       <a
         href="/personal/profile"
-        class="min-h-[44px] inline-flex items-center px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+        class="tl-btn tl-btn-secondary"
       >
         Edit nutrition targets
       </a>
       <a
         href="/personal/recommendations{{#if selectedProductId}}?productId={{selectedProductId}}{{/if}}"
-        class="min-h-[44px] inline-flex items-center px-3.5 py-2 rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-bold hover:bg-slate-800 dark:hover:bg-slate-200 transition-colors"
+        class="tl-btn tl-btn-dark"
       >
         Find better-fit foods
       </a>
@@ -66,7 +66,7 @@
     <div class="md:col-span-3">
       <button
         type="submit"
-        class="min-h-[44px] w-full px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition-colors"
+        class="tl-btn w-full tl-btn-primary"
       >
         Run compatibility check
       </button>
@@ -92,19 +92,19 @@
       <div class="flex flex-wrap items-center gap-2 shrink-0">
         <a
           href="/personal/compatibility?productId={{product.id}}&basis=per_serving"
-          class="min-h-[44px] inline-flex items-center px-3 py-2 rounded-lg text-xs font-semibold border transition-colors {{#unless isPer100g}}bg-slate-900 text-white border-slate-900 dark:bg-slate-100 dark:text-slate-900{{else}}bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700{{/unless}}"
+          class="tl-btn {{#unless isPer100g}}tl-btn-dark{{else}}tl-btn-secondary{{/unless}}"
         >
           Per serving
         </a>
         <a
           href="/personal/compatibility?productId={{product.id}}&basis=per_100g"
-          class="min-h-[44px] inline-flex items-center px-3 py-2 rounded-lg text-xs font-semibold border transition-colors {{#if isPer100g}}bg-slate-900 text-white border-slate-900 dark:bg-slate-100 dark:text-slate-900{{else}}bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700{{/if}}"
+          class="tl-btn {{#if isPer100g}}tl-btn-dark{{else}}tl-btn-secondary{{/if}}"
         >
           Per 100{{report.servingUnit}}
         </a>
         <a
           href="/catalog/product/{{product.id}}"
-          class="min-h-[44px] inline-flex items-center px-3 py-2 rounded-lg text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+          class="tl-btn tl-btn-emerald-soft"
         >
           Open product dossier
         </a>

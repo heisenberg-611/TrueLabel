@@ -16,60 +16,36 @@
     <div class="flex flex-wrap items-center gap-2.5">
       <a
         href="/personal/profile"
-        class="min-h-[44px] inline-flex items-center px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold transition-colors gap-2 shadow-sm"
+        class="tl-btn tl-btn-dark gap-2"
       >
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
         Edit health preferences
       </a>
-      <a
-        href="/personal/compatibility"
-        class="min-h-[44px] inline-flex items-center px-4 py-2.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-semibold transition-colors"
-      >
+      <a href="/personal/compatibility" class="tl-btn tl-btn-secondary">
         Compatibility checker
       </a>
-      <a
-        href="/personal/recommendations"
-        class="min-h-[44px] inline-flex items-center px-4 py-2.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-semibold transition-colors"
-      >
+      <a href="/personal/recommendations" class="tl-btn tl-btn-secondary">
         Better-fit foods
       </a>
-      <a
-        href="/diet/plans"
-        class="min-h-[44px] inline-flex items-center px-4 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg text-xs font-semibold transition-colors"
-      >
+      <a href="/diet/plans" class="tl-btn tl-btn-primary">
         Weekly diet plan
       </a>
-      <a
-        href="/personal/watchlist"
-        class="min-h-[44px] inline-flex items-center px-4 py-2.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-semibold transition-colors"
-      >
+      <a href="/personal/watchlist" class="tl-btn tl-btn-secondary">
         Watchlist ({{watchlistCount}})
       </a>
-      <a
-        href="/personal/history"
-        class="min-h-[44px] inline-flex items-center px-4 py-2.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-semibold transition-colors"
-      >
+      <a href="/personal/history" class="tl-btn tl-btn-secondary">
         Scan history ({{scanHistoryCount}})
       </a>
-      <a
-        href="/personal/notifications"
-        class="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-semibold transition-colors"
-      >
+      <a href="/personal/notifications" class="tl-btn tl-btn-secondary gap-1.5">
         <span>Alerts</span>
         {{#if (gt unreadNotificationsCount 0)}}
           <span class="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-rose-600 text-white">{{unreadNotificationsCount}}</span>
         {{/if}}
       </a>
-      <a
-        href="/community/reports/mine"
-        class="min-h-[44px] inline-flex items-center px-4 py-2.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-semibold transition-colors"
-      >
+      <a href="/community/reports/mine" class="tl-btn tl-btn-secondary">
         My safety reports ({{myReportsCount}})
       </a>
-      <a
-        href="/catalog"
-        class="px-4 py-2.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-semibold transition-colors"
-      >
+      <a href="/catalog" class="tl-btn tl-btn-secondary">
         Browse catalog
       </a>
     </div>
@@ -98,14 +74,14 @@
             </p>
           {{else}}
             <p class="text-xs text-slate-500">No allergies configured yet.</p>
-            <a href="/personal/profile" class="text-xs font-semibold text-rose-700 hover:text-rose-900 underline mt-1 inline-block">
+            <a href="/personal/profile" class="tl-btn tl-btn-sm tl-btn-danger-soft mt-1">
               Add known allergens
             </a>
           {{/if}}
         </div>
       </div>
-      <div class="mt-4 pt-3 border-t border-slate-100">
-        <a href="/personal/profile" class="text-xs font-semibold text-slate-600 hover:text-slate-900 underline">
+      <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800">
+        <a href="/personal/profile" class="tl-btn tl-btn-sm tl-btn-subtle">
           Update allergy list
         </a>
       </div>
@@ -132,14 +108,14 @@
             </p>
           {{else}}
             <p class="text-xs text-slate-500">No dietary lifestyle preferences set (e.g. Vegan, Halal, Keto).</p>
-            <a href="/personal/profile" class="text-xs font-semibold text-emerald-700 hover:text-emerald-900 underline mt-1 inline-block">
+            <a href="/personal/profile" class="tl-btn tl-btn-sm tl-btn-emerald-soft mt-1">
               Set lifestyle rules
             </a>
           {{/if}}
         </div>
       </div>
-      <div class="mt-4 pt-3 border-t border-slate-100">
-        <a href="/personal/profile" class="text-xs font-semibold text-slate-600 hover:text-slate-900 underline">
+      <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800">
+        <a href="/personal/profile" class="tl-btn tl-btn-sm tl-btn-subtle">
           Edit dietary rules
         </a>
       </div>
@@ -186,8 +162,8 @@
           {{/if}}
         </div>
       </div>
-      <div class="mt-4 pt-3 border-t border-slate-100">
-        <a href="/personal/profile" class="text-xs font-semibold text-slate-600 hover:text-slate-900 underline">
+      <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800">
+        <a href="/personal/profile" class="tl-btn tl-btn-sm tl-btn-subtle">
           {{#if metabolicPlan.isCalculated}}Adjust metabolic metrics{{else}}Configure body metrics{{/if}}
         </a>
       </div>
@@ -209,7 +185,7 @@
           <span class="px-2.5 py-1 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-bold">
             {{metabolicPlan.goalLabel}}
           </span>
-          <a href="/personal/profile" class="text-xs font-semibold text-slate-600 hover:text-slate-900 underline">
+          <a href="/personal/profile" class="tl-btn tl-btn-sm tl-btn-subtle">
             Edit metrics
           </a>
         </div>
@@ -300,7 +276,7 @@
         <h2 class="text-base font-bold text-slate-900">Catalog foods evaluated for your profile</h2>
         <p class="text-xs text-slate-500 mt-0.5">Automated allergen screening against your active health settings</p>
       </div>
-      <a href="/catalog" class="text-xs font-semibold text-slate-700 hover:text-slate-900 underline">
+      <a href="/catalog" class="tl-btn tl-btn-sm tl-btn-secondary">
         Browse complete catalog
       </a>
     </div>
@@ -319,7 +295,7 @@
         <h2 class="text-base font-bold text-slate-900">My submitted food safety complaints</h2>
         <p class="text-xs text-slate-500 mt-0.5">Private incident reports and inspector triage status</p>
       </div>
-      <a href="/community/reports/mine" class="text-xs font-semibold text-slate-700 hover:text-slate-900 underline">
+      <a href="/community/reports/mine" class="tl-btn tl-btn-sm tl-btn-secondary">
         View all reports
       </a>
     </div>

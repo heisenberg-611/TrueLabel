@@ -37,14 +37,14 @@
         {{#if primaryAction}}
           <a
             href="{{primaryAction.href}}"
-            class="px-4 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg font-semibold text-sm transition-colors shadow-sm"
+            class="tl-btn tl-btn-primary tl-btn-lg"
           >
             {{primaryAction.label}}
           </a>
         {{else}}
           <a
             href="/catalog"
-            class="px-4 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg font-semibold text-sm transition-colors shadow-sm"
+            class="tl-btn tl-btn-primary tl-btn-lg"
           >
             Explore food catalog
           </a>
@@ -53,14 +53,14 @@
         {{#if secondaryAction}}
           <a
             href="{{secondaryAction.href}}"
-            class="px-4 py-2.5 border border-slate-300 text-slate-700 hover:bg-slate-100 rounded-lg font-semibold text-sm transition-colors"
+            class="tl-btn tl-btn-secondary tl-btn-lg"
           >
             {{secondaryAction.label}}
           </a>
         {{else}}
           <a
             href="/"
-            class="px-4 py-2.5 border border-slate-300 text-slate-700 hover:bg-slate-100 rounded-lg font-semibold text-sm transition-colors"
+            class="tl-btn tl-btn-secondary tl-btn-lg"
           >
             Go home
           </a>
@@ -69,18 +69,18 @@
     </div>
 
     {{#if user}}
-      <div class="bg-slate-50 border-t border-slate-200 px-6 sm:px-9 py-4 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
+      <div class="bg-slate-50 dark:bg-slate-900/60 border-t border-slate-200 dark:border-slate-800 px-6 sm:px-9 py-4 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600 dark:text-slate-300">
         <div>
-          Signed in as <span class="font-semibold text-slate-900">{{user.name}}</span>
+          Signed in as <span class="font-semibold text-slate-900 dark:text-white">{{user.name}}</span>
           {{#if currentRoleLabel}}
-            <span class="text-slate-500">({{currentRoleLabel}})</span>
+            <span class="text-slate-500 dark:text-slate-400">({{currentRoleLabel}})</span>
           {{/if}}
         </div>
         <form action="/auth/logout" method="POST" class="inline">
           <input type="hidden" name="_csrf" value="{{csrfToken}}">
           <button
             type="submit"
-            class="font-semibold text-slate-700 hover:text-slate-950 underline underline-offset-2 transition-colors"
+            class="tl-btn tl-btn-sm tl-btn-subtle"
           >
             Sign out to switch accounts
           </button>

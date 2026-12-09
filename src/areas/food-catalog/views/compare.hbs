@@ -5,7 +5,7 @@
     <div class="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
       <div class="space-y-1.5 max-w-2xl">
         <div class="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-          <a href="/catalog" class="inline-flex items-center min-h-[44px] font-semibold hover:text-slate-900 dark:hover:text-white transition-colors">
+          <a href="/catalog" class="tl-btn tl-btn-sm tl-btn-subtle">
             &larr; Back to food catalog
           </a>
           {{#if comparison.activeCategory}}
@@ -30,14 +30,14 @@
           <a
             href="{{comparison.clearUrl}}"
             data-compare-clear
-            class="min-h-[44px] inline-flex items-center justify-center px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+            class="tl-btn tl-btn-secondary"
           >
             Clear selection
           </a>
         {{/if}}
         <a
           href="#comparison-picker"
-          class="min-h-[44px] inline-flex items-center justify-center px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-emerald-700 dark:hover:bg-emerald-600 text-white text-xs font-semibold transition-colors shadow-sm"
+          class="tl-btn tl-btn-dark"
         >
           {{#if comparison.canCompare}}Swap or add food{{else}}Choose foods to compare{{/if}}
         </a>
@@ -81,7 +81,7 @@
                 <a
                   href="{{this.removeUrl}}"
                   aria-label="Remove {{this.name}} from comparison"
-                  class="min-h-[44px] min-w-[36px] px-2.5 inline-flex items-center justify-center rounded-md border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-rose-50 dark:hover:bg-rose-950/50 hover:text-rose-700 dark:hover:text-rose-300 hover:border-rose-300 transition-colors"
+                  class="tl-btn tl-btn-sm tl-btn-danger-soft"
                 >
                   Remove
                 </a>
@@ -114,7 +114,7 @@
           {{#each comparison.categoryQuickFixes}}
             <a
               href="{{this.url}}"
-              class="min-h-[44px] inline-flex items-center px-3.5 py-2 rounded-lg bg-white dark:bg-slate-900 border border-rose-300 dark:border-rose-700 text-xs font-semibold text-rose-900 dark:text-rose-200 hover:bg-rose-100 dark:hover:bg-rose-900/60 transition-colors"
+              class="tl-btn tl-btn-secondary border-rose-300 dark:border-rose-700 text-rose-900 dark:text-rose-200 hover:bg-rose-100 dark:hover:bg-rose-900/60"
             >
               Keep {{this.category}} ({{this.count}})
             </a>
@@ -122,7 +122,7 @@
           <a
             href="/catalog/compare"
             data-compare-clear
-            class="min-h-[44px] inline-flex items-center px-3.5 py-2 rounded-lg text-xs font-semibold text-rose-800 dark:text-rose-300 hover:underline"
+            class="tl-btn tl-btn-danger-soft"
           >
             Reset all slots
           </a>
@@ -654,28 +654,28 @@
                   </div>
 
                   <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-200/70 dark:border-white/5">
-                    <a href="/catalog/product/{{this.id}}" class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">
+                    <a href="/catalog/product/{{this.id}}" class="tl-btn tl-btn-sm tl-btn-subtle">
                       Inspect details
                     </a>
                     {{#if this.isSelected}}
                       <a
                         href="{{this.toggleUrl}}"
-                        class="min-h-[44px] inline-flex items-center px-3 py-1.5 rounded-md bg-slate-900 dark:bg-emerald-700 text-white text-xs font-semibold hover:bg-rose-700 dark:hover:bg-rose-700 transition-colors"
+                        class="tl-btn tl-btn-sm tl-btn-primary hover:bg-rose-700 hover:border-rose-700 dark:hover:bg-rose-700"
                       >
                         Selected &times;
                       </a>
                     {{else if this.isDifferentCategory}}
-                      <span class="min-h-[44px] inline-flex items-center px-2.5 py-1 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 text-[11px] font-medium cursor-not-allowed" title="Blocked: different category from current selection">
+                      <span class="min-h-[44px] sm:min-h-[36px] inline-flex items-center px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-400 dark:text-slate-500 text-xs font-semibold cursor-not-allowed" title="Blocked: different category from current selection">
                         Different category
                       </span>
                     {{else if (gte ../../comparison.selectedCount 3)}}
-                      <span class="min-h-[44px] inline-flex items-center px-2.5 py-1 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 text-[11px] font-medium">
+                      <span class="min-h-[44px] sm:min-h-[36px] inline-flex items-center px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-400 dark:text-slate-500 text-xs font-semibold">
                         Max 3 reached
                       </span>
                     {{else}}
                       <a
                         href="{{this.toggleUrl}}"
-                        class="min-h-[44px] inline-flex items-center px-3 py-1.5 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold hover:border-emerald-600 hover:text-emerald-700 dark:hover:text-emerald-400 transition-colors"
+                        class="tl-btn tl-btn-sm tl-btn-secondary hover:border-emerald-600 hover:text-emerald-700 dark:hover:text-emerald-400"
                       >
                         Add to compare
                       </a>
