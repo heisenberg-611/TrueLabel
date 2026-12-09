@@ -132,15 +132,29 @@ export class PreferenceController {
     @Req() req: Request,
     @Query('productId') productId?: string,
     @Query('basis') basis?: string,
+    @Query('q') q?: string,
   ) {
     const user = req.session.user;
     const cleanBasis: CompatibilityBasis = basis === 'per_100g' ? 'per_100g' : 'per_serving';
-    const [profile, pickerProducts] = await Promise.all([
+    const cleanQuery = (q || '').trim();
+    const explicitProductId =
+      productId && Number.isFinite(Number(productId)) && Number(productId) > 0
+        ? Number(productId)
+        : undefined;
+
+    const [profile, starterFoods, queryMatches] = await Promise.all([
       this.preferenceService.findOrCreate(user.id),
       this.preferenceService.listCatalogProductsForCompatibility(),
+      cleanQuery ? this.findCatalogProductsForPicker(cleanQuery, 5) : Promise.resolve([]),
     ]);
 
-    const parsedId = productId ? Number(productId) : pickerProducts[0]?.id;
+    const parsedId =
+      explicitProductId !== undefined
+        ? explicitProductId
+        : cleanQuery
+          ? queryMatches[0]?.id
+          : starterFoods[0]?.id;
+
     const product = parsedId
       ? await this.preferenceService.loadProductForCompatibility(parsedId)
       : null;
@@ -149,17 +163,42 @@ export class PreferenceController {
       ? this.preferenceService.checkProductCompatibility(profile, product, cleanBasis)
       : null;
 
+    const activeProductId = product?.id || null;
+    const alternateMatches = (queryMatches || []).filter(
+      (item) => item.id !== activeProductId,
+    );
+
     return {
       title: 'Nutrition & Dietary Compatibility Checker — TrueLabel',
       activeNav: 'compatibility',
       user,
       profile,
-      pickerProducts,
-      selectedProductId: product?.id || null,
+      starterFoods: (starterFoods || []).slice(0, 6),
+      alternateMatches,
+      searchQuery: cleanQuery,
+      selectedProductId: activeProductId,
       product,
       basis: cleanBasis,
       isPer100g: cleanBasis === 'per_100g',
       report,
+    };
+  }
+
+  /**
+   * Live search API for F18 compatibility food combobox.
+   */
+  @Get('compatibility/search')
+  @UseGuards(AuthenticatedGuard, RolesGuard)
+  @Roles('consumer', 'admin')
+  async searchCompatibilityFoods(
+    @Query('q') q?: string,
+    @Query('limit') limit?: string,
+  ) {
+    const parsedLimit = Math.min(20, Math.max(1, Number(limit) || 10));
+    const items = await this.findCatalogProductsForPicker(q, parsedLimit);
+    return {
+      query: (q || '').trim(),
+      items,
     };
   }
 
@@ -173,20 +212,28 @@ export class PreferenceController {
     @Query('q') q?: string,
     @Query('limit') limit?: string,
   ) {
-    if (!this.recommendationService) {
-      return { items: [], query: (q || '').trim() };
-    }
-
     const parsedLimit = Math.min(20, Math.max(1, Number(limit) || 10));
-    const items =
-      typeof this.recommendationService.searchCatalogProductsForPicker === 'function'
-        ? await this.recommendationService.searchCatalogProductsForPicker(q, parsedLimit)
-        : await this.recommendationService.listCatalogProductsForSelection();
-
+    const items = await this.findCatalogProductsForPicker(q, parsedLimit);
     return {
       query: (q || '').trim(),
       items,
     };
+  }
+
+  private async findCatalogProductsForPicker(q?: string, limit: number = 10) {
+    if (
+      this.recommendationService &&
+      typeof this.recommendationService.searchCatalogProductsForPicker === 'function'
+    ) {
+      return this.recommendationService.searchCatalogProductsForPicker(q, limit);
+    }
+    if (typeof this.preferenceService.searchCatalogProductsForCompatibility === 'function') {
+      return this.preferenceService.searchCatalogProductsForCompatibility(q, limit);
+    }
+    if (this.recommendationService) {
+      return this.recommendationService.listCatalogProductsForSelection(limit);
+    }
+    return this.preferenceService.listCatalogProductsForCompatibility();
   }
 
   /**

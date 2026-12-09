@@ -32,7 +32,7 @@ describe('Feature F18: Nutrition & Dietary Compatibility Checker (E2E)', () => {
     await mfgAgent.get('/personal/compatibility').expect(403);
   });
 
-  it('renders dual-basis comparison and evaluates per_serving vs per_100g targets', async () => {
+  it('renders dual-basis comparison with live search combobox and evaluates per_serving vs per_100g targets', async () => {
     const agent = request.agent(app.getHttpServer());
     await agent.get('/auth/switch-role/consumer').expect(302);
 
@@ -40,5 +40,26 @@ describe('Feature F18: Nutrition & Dietary Compatibility Checker (E2E)', () => {
     expect(res.text).toContain('Dual-basis nutrition evaluation');
     expect(res.text).toContain('Per 100');
     expect(res.text).toContain('Declared dietary tag cross-check');
+    expect(res.text).not.toContain('<select id="compat-product"');
+    expect(res.text).toContain('role="combobox"');
+  });
+
+  it('supports live compatibility food search API /personal/compatibility/search and query resolution', async () => {
+    const agent = request.agent(app.getHttpServer());
+    await agent.get('/auth/switch-role/consumer').expect(302);
+
+    const searchRes = await agent
+      .get('/personal/compatibility/search?q=Coca-Cola&limit=5')
+      .expect(200);
+
+    expect(searchRes.body.query).toBe('Coca-Cola');
+    expect(Array.isArray(searchRes.body.items)).toBe(true);
+    expect(searchRes.body.items.length).toBeGreaterThanOrEqual(1);
+    expect(searchRes.body.items[0].name).toContain('Cola');
+
+    const pageRes = await agent
+      .get('/personal/compatibility?q=Coca-Cola&basis=per_serving')
+      .expect(200);
+    expect(pageRes.text).toContain('Coca-Cola');
   });
 });

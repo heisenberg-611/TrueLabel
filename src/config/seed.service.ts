@@ -368,6 +368,8 @@ export class SeedService {
       }
     }
 
+    await this.backfillMissingSubCategories();
+
     // Recalculate all catalog products & ingredients against active F03 rules
     if (this.catalogService && typeof this.catalogService.recalculateAllWithRules === 'function') {
       const summary = await this.catalogService.recalculateAllWithRules(activeRules);
@@ -377,6 +379,78 @@ export class SeedService {
     }
 
     this.logger.log(`Synchronized ${allProducts.length} food catalog products (active + statutory quarantined).`);
+  }
+
+  /**
+   * Ensure every existing catalog food in the database has a canonical subCategory
+   * so F17 recommendations and product dossiers always match comparable food groups.
+   */
+  private async backfillMissingSubCategories(): Promise<void> {
+    const allFoods = await this.productRepo.find();
+    let updatedCount = 0;
+
+    for (const food of allFoods) {
+      if (food.subCategory && food.subCategory.trim().length > 0) {
+        continue;
+      }
+      const inferred = this.inferSubCategory(food.category, food.name);
+      if (inferred) {
+        food.subCategory = inferred;
+        await this.productRepo.save(food);
+        updatedCount++;
+      }
+    }
+
+    if (updatedCount > 0) {
+      this.logger.log(`Backfilled subCategory on ${updatedCount} existing food product(s).`);
+    }
+  }
+
+  private inferSubCategory(category: string, name: string): string | null {
+    const text = (name || '').toLowerCase();
+    switch ((category || '').trim()) {
+      case 'Dairy & Plant Milks':
+        if (/\b(yogurt|yoghurt|kefir|lassi|curd|skyr)\b/.test(text)) return 'Yogurt & Cultured Dairy';
+        if (/\b(cheese|paneer|cheddar|mozzarella|parmesan|feta|gouda)\b/.test(text)) return 'Cheese & Solid Dairy';
+        return 'Milks & Plant Drinks';
+      case 'Beverages':
+        if (/\b(tea|coffee|espresso|matcha|latte|chai|cappuccino)\b/.test(text)) return 'Teas & Coffees';
+        return 'Ready-to-Drink Beverages';
+      case 'Bakery & Bread':
+        if (/\b(biscuit|cookie|wafer|cracker|rusk)\b/.test(text)) return 'Biscuits, Cookies & Wafers';
+        return 'Breads & Loaves';
+      case 'Snacks & Confectionery':
+        if (/\b(chip|crisp|cracker|pretzel|popcorn|puff|nuts?|almond|cashew|savory)\b/.test(text)) {
+          return 'Savory Chips & Crackers';
+        }
+        if (/\b(jelly|candy|gummy|mint|toffee|lollipop|confection)\b/.test(text)) {
+          return 'Candy & Confectionery';
+        }
+        return 'Chocolate & Sweet Snacks';
+      case 'Cereals & Breakfast':
+        if (/\b(seed|chia|flax|hemp|topping)\b/.test(text)) return 'Seeds & Toppings';
+        return 'Breakfast Cereals & Oats';
+      case 'Pantry & Condiments':
+        if (/\b(honey|sweetener|syrup|sugar|stevia|molasses|jaggery)\b/.test(text)) return 'Honey & Sweeteners';
+        if (/\b(oil|ghee|butter|margarine|shortening)\b/.test(text)) return 'Cooking Oils & Fats';
+        if (/\b(peanut butter|almond butter|tahini|nut spread|hazelnut spread)\b/.test(text)) {
+          return 'Nut & Seed Spreads';
+        }
+        if (/\b(vinegar|soy sauce|tamari|worcestershire|fish sauce)\b/.test(text)) {
+          return 'Fermented Liquid Seasonings';
+        }
+        if (/\b(pasta|spaghetti|macaroni|noodle|rice|quinoa|lentil|flour)\b/.test(text)) {
+          return 'Dry Pasta & Grains';
+        }
+        if (/\b(spice|curry|turmeric|pepper|cumin|masala|oregano|seasoning|chili)\b/.test(text)) {
+          return 'Spices & Seasonings';
+        }
+        return 'Sauces & Dipping Condiments';
+      case 'Packaged Meals':
+        return 'Prepared & Packaged Meals';
+      default:
+        return null;
+    }
   }
 
   /**

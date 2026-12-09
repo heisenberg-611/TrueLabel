@@ -266,6 +266,26 @@ describe('PreferenceController (Unit Tests)', () => {
       expect(vm.searchQuery).toBe('Cola');
     });
 
+    it('searchCompatibilityFoods returns bounded DB search matches for compatibility combobox', async () => {
+      const result = await controller.searchCompatibilityFoods('Cola', '10');
+
+      expect(recommendationService.searchCatalogProductsForPicker).toHaveBeenCalledWith('Cola', 10);
+      expect(result.query).toBe('Cola');
+      expect(result.items).toHaveLength(1);
+    });
+
+    it('getCompatibilityChecker resolves baseline food by search query q', async () => {
+      service.findOrCreate.mockResolvedValue(mockProfile as any);
+      const req: any = { session: { user: { id: 5, role: 'consumer' } } };
+
+      const vm = await controller.getCompatibilityChecker(req, undefined, 'per_serving', 'Cola');
+
+      expect(recommendationService.searchCatalogProductsForPicker).toHaveBeenCalledWith('Cola', 5);
+      expect(service.loadProductForCompatibility).toHaveBeenCalledWith(10);
+      expect(vm.searchQuery).toBe('Cola');
+      expect(vm.selectedProductId).toBe(10);
+    });
+
     it('searchRecommendationFoods returns bounded DB search matches for combobox', async () => {
       const result = await controller.searchRecommendationFoods('Cola', '10');
 

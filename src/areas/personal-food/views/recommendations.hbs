@@ -46,7 +46,7 @@
         </div>
 
         <div class="relative">
-          <div class="absolute inset-y-0 left-3 flex items-center pointer-events-none text-slate-400">
+          <div class="absolute inset-y-0 left-3.5 flex items-center pointer-events-none text-slate-400">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
           </div>
           <input
@@ -59,14 +59,14 @@
             aria-expanded="false"
             aria-controls="rec-search-listbox"
             autocomplete="off"
-            placeholder="Search by food name, brand, category, or barcode (e.g. Cola, Oatly, 739437...)"
-            class="min-h-[44px] w-full pl-9 pr-10 py-2 text-xs sm:text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-600"
+            placeholder="Search food name, brand, category, or barcode (e.g. Cola, Oatly)"
+            class="min-h-[44px] w-full pl-10 pr-[4.5rem] py-2 text-xs sm:text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:border-emerald-600 transition-colors"
           />
           <button
             id="rec-search-clear"
             type="button"
             aria-label="Clear food search"
-            class="hidden absolute inset-y-0 right-1.5 my-auto tl-btn tl-btn-xs tl-btn-subtle"
+            class="hidden absolute top-1/2 -translate-y-1/2 right-2 h-7 px-2.5 inline-flex items-center justify-center rounded-md border border-slate-200 dark:border-slate-600 bg-slate-100 dark:bg-slate-700/90 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 cursor-pointer transition-colors"
           >
             Clear
           </button>
