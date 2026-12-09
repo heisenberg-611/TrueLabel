@@ -1,0 +1,52 @@
+name: Deploy TrueLabel to Azure App Service
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22 LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build Tailwind CSS & NestJS app
+        run: npm run build
+
+      - name: Prune devDependencies for production bundle
+        run: npm prune --omit=dev
+
+      - name: Stage slim runtime package
+        run: |
+          mkdir -p deploy/src/areas deploy/src/shared
+          cp package.json package-lock.json deploy/
+          cp -r dist public node_modules deploy/
+          cp -r src/shared/views deploy/src/shared/views
+          for area_views in src/areas/*/views; do
+            area_name=$(basename "$(dirname "$area_views")")
+            mkdir -p "deploy/src/areas/$area_name"
+            cp -r "$area_views" "deploy/src/areas/$area_name/views"
+          done
+
+      - name: Deploy to Azure Web App (truelabel-dhrubo)
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: 'truelabel-dhrubo'
+          publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
+          package: deploy
