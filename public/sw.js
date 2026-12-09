@@ -1,5 +1,5 @@
 /* TrueLabel Service Worker — Static Asset & Grocery-Aisle Offline Resilience */
-const CACHE_NAME = 'truelabel-shell-v4';
+const CACHE_NAME = 'truelabel-shell-v5';
 const STATIC_ASSETS = [
   '/css/tailwind.min.css',
   '/css/style.css',
@@ -7,6 +7,7 @@ const STATIC_ASSETS = [
   '/js/truelabel-compare-tray.js',
   '/js/truelabel-actions.js',
   '/js/truelabel-offline.js',
+  '/js/truelabel-barcode-decoder.js',
   '/js/truelabel-barcode-scanner.js',
   '/js/truelabel-barcode-lazy.js',
   '/js/truelabel-food-picker.js',

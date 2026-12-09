@@ -95,5 +95,25 @@ describe('BarcodeOcrParser (Unit Tests)', () => {
       expect(BarcodeOcrParser.extractBarcodeCandidates('')).toEqual([]);
       expect(BarcodeOcrParser.extractBarcodeCandidates('Oat Drink 200 ml')).toEqual([]);
     });
+
+    it('should reject dates and multi-column nutrition rows from becoming fake barcodes', () => {
+      const nutritionAndDates = [
+        'BEST BEFORE 12/08/2026',
+        'MFG 12 08 2026',
+        '100 0 25 12 340 18 5 90',
+        'Calories 250 Fat 12 0 45 320 18 5 90',
+      ].join('\n');
+
+      const candidates = BarcodeOcrParser.extractBarcodeCandidates(nutritionAndDates);
+      expect(candidates).toEqual([]);
+    });
+
+    it('should recover GS1-valid EAN-13 when Tesseract misreads guard bars as edge digits', () => {
+      const guardArtifactOcr = '173943763114821';
+      const candidates = BarcodeOcrParser.extractBarcodeCandidates(guardArtifactOcr);
+
+      expect(candidates.some((c) => c.barcode === '7394376311482' && c.gs1Valid)).toBe(true);
+      expect(candidates.every((c) => c.barcode.length !== 8)).toBe(true);
+    });
   });
 });

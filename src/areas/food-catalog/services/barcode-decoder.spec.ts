@@ -185,4 +185,101 @@ describe('TrueLabelBarcodeDecoder (Client Pure-JS 1D Scanline Decoder)', () => {
       )?.barcode,
     ).toBe('7394376311482');
   });
+
+  it('rejects clipped barcodes missing quiet zones and rejects periodic stripe noise', () => {
+    const ean = BarcodeSvgGenerator.encodeBarcode('7394376311482')!;
+    const clipped = renderModulesToImageData(ean.modules, {
+      quietModules: 0,
+      moduleWidth: 2.2,
+    });
+    expect(decoder.decodeFromImageData(clipped)).toBeNull();
+
+    // Alternating dark/light noise stripes should not hallucinate a barcode
+    const noiseModules = '10110010101110010100110101011001010110100101101010110010101101';
+    const noiseImg = renderModulesToImageData(noiseModules, { moduleWidth: 2.2 });
+    expect(decoder.decodeFromImageData(noiseImg)).toBeNull();
+  });
+
+  it('decodes ink-spread / defocused EAN-13 bars and supports fastMode metadata', () => {
+    const ean = BarcodeSvgGenerator.encodeBarcode('7394376311482')!;
+    const img = renderModulesToImageData(ean.modules, { moduleWidth: 3 });
+
+    // Simulate camera defocus / ink spread by widening dark bars into adjacent right space pixel
+    const blurred = new Uint8ClampedArray(img.data);
+    for (let y = 0; y < img.height; y++) {
+      for (let x = 1; x < img.width - 1; x++) {
+        const idx = (y * img.width + x) * 4;
+        const prevIdx = (y * img.width + (x - 1)) * 4;
+        if (img.data[prevIdx] < 100 && img.data[idx] > 200) {
+          blurred[idx] = 80;
+          blurred[idx + 1] = 80;
+          blurred[idx + 2] = 80;
+        }
+      }
+    }
+
+    const res = decoder.decodeWithMeta(
+      { width: img.width, height: img.height, data: blurred },
+      { fastMode: true },
+    );
+    expect(res).not.toBeNull();
+    expect(res.barcode).toBe('7394376311482');
+    expect(res.gs1Valid).toBe(true);
+    expect(res.votes).toBeGreaterThanOrEqual(2);
+  });
+
+  it('enforces multi-frame temporal consensus for bars and OCR in createConsensusTracker', () => {
+    const tracker = decoder.createConsensusTracker({ barWindowMs: 2000, ocrWindowMs: 4000 });
+
+    // 1. Single noisy low-vote bar read does not lock immediately
+    const bar1 = tracker.push(
+      { barcode: '7394376311482', gs1Valid: true, isOcr: false, votes: 2, avgErr: 0.14 },
+      1000,
+    );
+    expect(bar1.shouldLock).toBe(false);
+
+    // 2. Second matching read within window locks
+    const bar2 = tracker.push(
+      { barcode: '7394376311482', gs1Valid: true, isOcr: false, votes: 2, avgErr: 0.12 },
+      1250,
+    );
+    expect(bar2.shouldLock).toBe(true);
+
+    // 3. Crisp >=4-scanline GS1 EAN-13 locks immediately
+    tracker.reset();
+    const crisp = tracker.push(
+      { barcode: '5449000000996', gs1Valid: true, isOcr: false, votes: 5, avgErr: 0.05 },
+      2000,
+    );
+    expect(crisp.shouldLock).toBe(true);
+
+    // 4. OCR requires 2 consistent GS1 reads and never auto-locks on non-GS1
+    tracker.reset();
+    expect(
+      tracker.push({ barcode: '089470001382', gs1Valid: false, isOcr: true }, 3000).shouldLock,
+    ).toBe(false);
+    expect(
+      tracker.push({ barcode: '089470001382', gs1Valid: false, isOcr: true }, 3800).shouldLock,
+    ).toBe(false);
+
+    expect(
+      tracker.push({ barcode: '7394376311482', gs1Valid: true, isOcr: true }, 4000).shouldLock,
+    ).toBe(false);
+    // Expired after window (>4000ms) -> still does not lock
+    expect(
+      tracker.push({ barcode: '7394376311482', gs1Valid: true, isOcr: true }, 9000).shouldLock,
+    ).toBe(false);
+    // Confirmed within window -> locks
+    expect(
+      tracker.push({ barcode: '7394376311482', gs1Valid: true, isOcr: true }, 10200).shouldLock,
+    ).toBe(true);
+  });
+
+  it('client extractBarcodeCandidates filters dates and nutrition columns safely', () => {
+    const ocr = 'BEST BEFORE 12/08/2026\n100 0 25 12 340 18 5\n7 394376 311482';
+    const candidates = decoder.extractBarcodeCandidates(ocr);
+    expect(candidates.length).toBe(1);
+    expect(candidates[0].barcode).toBe('7394376311482');
+    expect(candidates[0].gs1Valid).toBe(true);
+  });
 });
