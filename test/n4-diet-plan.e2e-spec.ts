@@ -87,6 +87,9 @@ describe('Feature N4: Overall Diet Plan Generator (E2E)', () => {
 
     const itemMatch = /\/diet\/plans\/\d+\/items\/(\d+)\/toggle/.exec(detailRes.text);
     expect(itemMatch).not.toBeNull();
+    expect(detailRes.text).toMatch(
+      /\/diet\/plans\/\d+\/items\/\d+\/toggle"[^>]*>\s*<input type="hidden" name="_csrf" value="[a-f0-9]{64}">/,
+    );
     const itemId = Number(itemMatch![1]);
 
     // 3. Meal completion toggles and updates adherence

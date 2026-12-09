@@ -131,7 +131,7 @@
 
               <div class="flex flex-wrap items-center gap-2 shrink-0">
                 <form method="POST" action="/diet/plans/{{../../plan.id}}/items/{{this.id}}/toggle">
-                  <input type="hidden" name="_csrf" value="{{../../../csrfToken}}">
+                  <input type="hidden" name="_csrf" value="{{@root.csrfToken}}">
                   <button
                     type="submit"
                     class="tl-btn {{#if this.isCompleted}}tl-btn-primary{{else}}tl-btn-secondary hover:border-emerald-600{{/if}}"
