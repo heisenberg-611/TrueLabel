@@ -1,7 +1,10 @@
 /**
- * TrueLabel Pure-JS 1D Barcode Scanline Decoder (Zero External Dependencies)
- * Decodes EAN-13, UPC-A, EAN-8, and Code-128 (B/C) directly from Canvas ImageData
- * across all browsers (Safari, Firefox, Brave, Chrome) without requiring BarcodeDetector or network.
+ * TrueLabel Pure-JS 1D Barcode Scanline Decoder & OCR Candidate Parser (Zero External Dependencies)
+ * - Decodes EAN-13, UPC-A, EAN-8, and Code-128 (A/B/C) directly from Canvas ImageData
+ *   across all browsers (Safari, Firefox, Brave, Chrome) without requiring BarcodeDetector or network.
+ * - Uses edge-to-similar-edge (T1/T2) + normalized run matching for ink-spread/blur resilience,
+ *   module-width continuity checks, quiet-zone enforcement, and multi-scanline consensus.
+ * - Optimized with reusable TypedArray buffers and integer luminance fast paths for low-config devices.
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) {
@@ -67,10 +70,50 @@
     return runs;
   }
 
+  function buildEanEntry(runs) {
+    return {
+      runs: runs,
+      t1: (runs[0] + runs[1]) / 7,
+      t2: (runs[1] + runs[2]) / 7,
+    };
+  }
+
   var EAN_L_RUNS = EAN_L_CODES.map(bitstringToRuns);
   var EAN_G_RUNS = EAN_G_CODES.map(bitstringToRuns);
   var EAN_R_RUNS = EAN_R_CODES.map(bitstringToRuns);
+  var EAN_L_META = EAN_L_RUNS.map(buildEanEntry);
+  var EAN_G_META = EAN_G_RUNS.map(buildEanEntry);
+  var EAN_R_META = EAN_R_RUNS.map(buildEanEntry);
   var CODE128_RUNS = CODE128_PATTERNS.map(bitstringToRuns);
+
+  // Reusable TypedArray scratch buffers to avoid GC pressure on low-config devices
+  var workBuf = {
+    len: 0,
+    lum: null,
+    prefix: null,
+    thresholds: null,
+    runs: null,
+    barFlags: null,
+  };
+
+  function ensureWorkBuffers(len) {
+    if (workBuf.len < len) {
+      workBuf.len = len;
+      workBuf.lum = new Float32Array(len);
+      workBuf.prefix = new Float32Array(len + 1);
+      workBuf.thresholds = new Float32Array(len);
+      workBuf.runs = new Int32Array(len);
+      workBuf.barFlags = new Uint8Array(len);
+    }
+    return workBuf;
+  }
+
+  // --- Shared Normalization, GS1 Validation, & OCR Candidate Parser ---
+
+  function normalizeBarcode(raw) {
+    if (!raw || typeof raw !== 'string') return '';
+    return raw.trim().replace(/[\s\-_().\u200B-\u200D\uFEFF]+/g, '');
+  }
 
   function isValidGs1CheckDigit(digits) {
     if (!/^\d{8}$|^\d{12}$|^\d{13}$|^\d{14}$/.test(digits)) return false;
@@ -82,18 +125,144 @@
     return (10 - (sum % 10)) % 10 === checkDigit;
   }
 
-  function hasQuietZones(runs, barFlags, startBarIdx, endBarIdx, modWidth) {
-    var minQuiet = Math.max(2, modWidth * 2.2);
-    if (startBarIdx > 0) {
-      if (barFlags[startBarIdx - 1] || runs[startBarIdx - 1] < minQuiet) {
-        return false;
+  function detectFormat(digits) {
+    if (!digits) return 'NUMERIC';
+    if (digits.length === 13) return 'EAN-13';
+    if (digits.length === 12) return 'UPC-A';
+    if (digits.length === 8) return 'EAN-8';
+    if (digits.length === 14) return 'GTIN-14';
+    return 'NUMERIC';
+  }
+
+  function isPlausibleBarcodeGrouping(token) {
+    var groups = token.trim().split(/[ -]+/).filter(Boolean);
+    if (groups.length <= 1) return true;
+    if (groups.length > 4) return false;
+    for (var i = 1; i < groups.length - 1; i++) {
+      if (groups[i].length < 3) return false;
+    }
+    var shortGroups = 0;
+    for (var j = 0; j < groups.length; j++) {
+      if (groups[j].length <= 2) shortGroups++;
+    }
+    return shortGroups <= 2;
+  }
+
+  function extractBarcodeCandidates(ocrText) {
+    if (!ocrText || typeof ocrText !== 'string') return [];
+
+    var candidateMeta = Object.create(null);
+
+    function recordCandidate(digits, groupedBonus, trimmedPenalty, contextPenalty) {
+      var prev = candidateMeta[digits];
+      if (!prev) {
+        candidateMeta[digits] = {
+          groupedBonus: groupedBonus,
+          trimmedPenalty: trimmedPenalty,
+          contextPenalty: contextPenalty,
+        };
+      } else {
+        if (groupedBonus > prev.groupedBonus) prev.groupedBonus = groupedBonus;
+        if (trimmedPenalty < prev.trimmedPenalty) prev.trimmedPenalty = trimmedPenalty;
+        if (contextPenalty < prev.contextPenalty) prev.contextPenalty = contextPenalty;
       }
     }
-    var afterIdx = endBarIdx + 1;
-    if (afterIdx < runs.length) {
-      if (barFlags[afterIdx] || runs[afterIdx] < minQuiet) {
-        return false;
+
+    var metadataLinePattern =
+      /\b(exp|expiry|best\s*before|use\s*by|mfg|lot|batch|kcal|calories|sodium|protein|carb|sugar|tel|fax|phone)\b/i;
+
+    var lines = ocrText.split(/\r?\n/);
+    for (var l = 0; l < lines.length; l++) {
+      var rawLine = lines[l];
+      // Mask explicit slash/dot dates (e.g. 12/08/2026 or 12.08.2026)
+      var line = rawLine.replace(/\b\d{1,4}[./-]\d{1,2}[./-]\d{2,4}\b/g, ' ');
+      var hasMeta = metadataLinePattern.test(rawLine);
+      var ctxPen = hasMeta ? 15 : 0;
+
+      // Browser-safe (no lookbehind) structured digit groupings separated by single space or hyphen
+      var groupedMatches = line.match(/\b\d+(?:[ -]\d+){1,3}\b/g) || [];
+      for (var g = 0; g < groupedMatches.length; g++) {
+        var match = groupedMatches[g];
+        if (!isPlausibleBarcodeGrouping(match)) continue;
+        var digitsOnly = match.replace(/\D/g, '');
+        if (digitsOnly.length >= 8 && digitsOnly.length <= 14) {
+          recordCandidate(digitsOnly, 15, 0, ctxPen);
+        } else if (digitsOnly.length >= 15 && digitsOnly.length <= 16) {
+          var wins = [13, 12];
+          for (var w = 0; w < wins.length; w++) {
+            var winLen = wins[w];
+            for (var i = 0; i <= digitsOnly.length - winLen; i++) {
+              var slice = digitsOnly.slice(i, i + winLen);
+              if (isValidGs1CheckDigit(slice)) {
+                recordCandidate(slice, 0, 15, ctxPen);
+              }
+            }
+          }
+        }
       }
+
+      var contiguous = line.match(/\b\d{8,16}\b/g) || [];
+      for (var c = 0; c < contiguous.length; c++) {
+        var digits = contiguous[c];
+        if (digits.length <= 14) {
+          recordCandidate(digits, 0, 0, ctxPen);
+        } else {
+          var cWins = [13, 12];
+          for (var cw = 0; cw < cWins.length; cw++) {
+            var cLen = cWins[cw];
+            for (var ci = 0; ci <= digits.length - cLen; ci++) {
+              var cSlice = digits.slice(ci, ci + cLen);
+              if (isValidGs1CheckDigit(cSlice)) {
+                recordCandidate(cSlice, 0, 15, ctxPen);
+              }
+            }
+          }
+        }
+      }
+    }
+
+    var keys = Object.keys(candidateMeta);
+    var candidates = [];
+    for (var k = 0; k < keys.length; k++) {
+      var code = keys[k];
+      var meta = candidateMeta[code];
+      var gs1Valid = isValidGs1CheckDigit(code);
+      var format = detectFormat(code);
+      var score = gs1Valid ? 110 : 20;
+      if (code.length === 13) score += 30;
+      else if (code.length === 12) score += 25;
+      else if (code.length === 14) score += 15;
+      else if (code.length === 8) score += 10;
+
+      score += meta.groupedBonus;
+      score -= meta.trimmedPenalty;
+      if (!gs1Valid) score -= meta.contextPenalty;
+
+      candidates.push({
+        barcode: code,
+        format: format,
+        gs1Valid: gs1Valid,
+        score: score,
+      });
+    }
+
+    return candidates.sort(function (a, b) {
+      return b.score - a.score;
+    });
+  }
+
+  // --- Pure-JS 1D Scanline Decoder ---
+
+  function hasQuietZones(runs, barFlags, runCount, startBarIdx, endBarIdx, modWidth) {
+    var minQuiet = Math.max(3, modWidth * 3.5);
+    if (startBarIdx <= 0) return false;
+    if (barFlags[startBarIdx - 1] || runs[startBarIdx - 1] < minQuiet) {
+      return false;
+    }
+    var afterIdx = endBarIdx + 1;
+    if (afterIdx >= runCount) return false;
+    if (barFlags[afterIdx] || runs[afterIdx] < minQuiet) {
+      return false;
     }
     return true;
   }
@@ -118,23 +287,63 @@
     return { avgErr: totalErr, maxErr: maxErr, total: total };
   }
 
-  function matchEanDigit(runs, offset, tables) {
+  function matchEanDigit(runs, offset, tables, expectedDigitW) {
+    var r0 = runs[offset];
+    var r1 = runs[offset + 1];
+    var r2 = runs[offset + 2];
+    var r3 = runs[offset + 3];
+    var total = r0 + r1 + r2 + r3;
+    if (total <= 0) return null;
+    if (expectedDigitW > 0 && (total < expectedDigitW * 0.62 || total > expectedDigitW * 1.58)) {
+      return null;
+    }
+
+    var n0 = r0 / total;
+    var n1 = r1 / total;
+    var n2 = r2 / total;
+    var n3 = r3 / total;
+    var t1 = n0 + n1;
+    var t2 = n1 + n2;
+
     var bestDigit = -1;
     var bestParity = '';
-    var bestErr = 99;
+    var bestScore = 99;
+    var bestAvgErr = 99;
+
     for (var t = 0; t < tables.length; t++) {
       var tbl = tables[t];
+      var meta = tbl.meta;
       for (var d = 0; d < 10; d++) {
-        var dist = patternDistance(runs, offset, tbl.runs[d], 7);
-        if (dist.avgErr < bestErr && dist.maxErr <= 0.165) {
-          bestErr = dist.avgErr;
+        var entry = meta[d];
+        var tErr = Math.abs(t1 - entry.t1) + Math.abs(t2 - entry.t2);
+        if (tErr > 0.17) continue;
+
+        var pr = entry.runs;
+        var e0 = Math.abs(n0 - pr[0] / 7);
+        var e1 = Math.abs(n1 - pr[1] / 7);
+        var e2 = Math.abs(n2 - pr[2] / 7);
+        var e3 = Math.abs(n3 - pr[3] / 7);
+        var maxErr = e0;
+        if (e1 > maxErr) maxErr = e1;
+        if (e2 > maxErr) maxErr = e2;
+        if (e3 > maxErr) maxErr = e3;
+        if (maxErr > 0.15) continue;
+
+        var avgErr = e0 + e1 + e2 + e3;
+        if (avgErr > 0.31) continue;
+
+        var combined = avgErr * 0.65 + tErr * 0.55;
+        if (combined < bestScore) {
+          bestScore = combined;
+          bestAvgErr = avgErr;
           bestDigit = d;
           bestParity = tbl.parity;
         }
       }
     }
-    if (bestDigit === -1 || bestErr > 0.36) return null;
-    return { digit: bestDigit, parity: bestParity, err: bestErr };
+
+    if (bestDigit === -1) return null;
+    return { digit: bestDigit, parity: bestParity, err: bestAvgErr, width: total };
   }
 
   function checkUniformGuard(runs, offset, count, expectedMod) {
@@ -142,7 +351,7 @@
     for (var i = 0; i < count; i++) sum += runs[offset + i];
     var unit = sum / count;
     if (unit < 0.8) return false;
-    if (expectedMod > 0 && (unit < expectedMod * 0.55 || unit > expectedMod * 1.9)) {
+    if (expectedMod > 0 && (unit < expectedMod * 0.56 || unit > expectedMod * 1.85)) {
       return false;
     }
     for (var j = 0; j < count; j++) {
@@ -152,53 +361,64 @@
     return true;
   }
 
-  function decodeEanRuns(runs, barFlags, startOffset) {
+  var EAN_LEFT_TABLES = [
+    { parity: 'L', meta: EAN_L_META },
+    { parity: 'G', meta: EAN_G_META },
+  ];
+  var EAN_LEFT_L_ONLY = [{ parity: 'L', meta: EAN_L_META }];
+  var EAN_RIGHT_TABLES = [{ parity: 'R', meta: EAN_R_META }];
+
+  function decodeEanRuns(runs, barFlags, runCount, startOffset) {
     // Try EAN-13 / UPC-A (59 runs: 3 + 24 + 5 + 24 + 3)
-    if (startOffset + 59 <= runs.length) {
+    if (startOffset + 59 <= runCount) {
       if (checkUniformGuard(runs, startOffset, 3, 0)) {
         var guardMod = (runs[startOffset] + runs[startOffset + 1] + runs[startOffset + 2]) / 3;
-        if (hasQuietZones(runs, barFlags, startOffset, startOffset + 58, guardMod)) {
+        if (hasQuietZones(runs, barFlags, runCount, startOffset, startOffset + 58, guardMod)) {
           var pos = startOffset + 3;
-          var leftDigits = [];
+          var expectedW = guardMod * 7;
+          var leftDigits = '';
           var lg = '';
+          var errSum = 0;
           var validLeft = true;
-          var leftTables = [
-            { parity: 'L', runs: EAN_L_RUNS },
-            { parity: 'G', runs: EAN_G_RUNS },
-          ];
           for (var i = 0; i < 6; i++) {
-            var m = matchEanDigit(runs, pos, leftTables);
+            var m = matchEanDigit(runs, pos, EAN_LEFT_TABLES, expectedW);
             if (!m) {
               validLeft = false;
               break;
             }
-            leftDigits.push(m.digit);
+            leftDigits += String(m.digit);
             lg += m.parity;
+            errSum += m.err;
+            expectedW = expectedW * 0.6 + m.width * 0.4;
             pos += 4;
           }
           if (validLeft) {
             var firstDigit = EAN13_PARITY.indexOf(lg);
-            if (firstDigit !== -1 && checkUniformGuard(runs, pos, 5, guardMod)) {
+            if (firstDigit !== -1 && checkUniformGuard(runs, pos, 5, expectedW / 7)) {
+              var centerMod = (runs[pos] + runs[pos + 1] + runs[pos + 2] + runs[pos + 3] + runs[pos + 4]) / 5;
+              expectedW = (expectedW + centerMod * 7) * 0.5;
               pos += 5;
-              var rightDigits = [];
+              var rightDigits = '';
               var validRight = true;
-              var rightTables = [{ parity: 'R', runs: EAN_R_RUNS }];
               for (var j = 0; j < 6; j++) {
-                var mr = matchEanDigit(runs, pos, rightTables);
+                var mr = matchEanDigit(runs, pos, EAN_RIGHT_TABLES, expectedW);
                 if (!mr) {
                   validRight = false;
                   break;
                 }
-                rightDigits.push(mr.digit);
+                rightDigits += String(mr.digit);
+                errSum += mr.err;
+                expectedW = expectedW * 0.6 + mr.width * 0.4;
                 pos += 4;
               }
-              if (validRight && checkUniformGuard(runs, pos, 3, guardMod)) {
-                var code13 = String(firstDigit) + leftDigits.join('') + rightDigits.join('');
+              if (validRight && checkUniformGuard(runs, pos, 3, expectedW / 7)) {
+                var code13 = String(firstDigit) + leftDigits + rightDigits;
                 if (isValidGs1CheckDigit(code13)) {
                   return {
                     barcode: code13,
                     format: 'EAN-13',
                     gs1Valid: true,
+                    err: errSum / 12,
                   };
                 }
               }
@@ -209,44 +429,51 @@
     }
 
     // Try EAN-8 (43 runs: 3 + 16 + 5 + 16 + 3)
-    if (startOffset + 43 <= runs.length) {
+    if (startOffset + 43 <= runCount) {
       if (checkUniformGuard(runs, startOffset, 3, 0)) {
         var guard8 = (runs[startOffset] + runs[startOffset + 1] + runs[startOffset + 2]) / 3;
-        if (hasQuietZones(runs, barFlags, startOffset, startOffset + 42, guard8)) {
+        if (hasQuietZones(runs, barFlags, runCount, startOffset, startOffset + 42, guard8)) {
           var pos8 = startOffset + 3;
-          var left8 = [];
+          var expectedW8 = guard8 * 7;
+          var left8 = '';
+          var errSum8 = 0;
           var okL8 = true;
-          var tblL8 = [{ parity: 'L', runs: EAN_L_RUNS }];
           for (var a = 0; a < 4; a++) {
-            var m8 = matchEanDigit(runs, pos8, tblL8);
+            var m8 = matchEanDigit(runs, pos8, EAN_LEFT_L_ONLY, expectedW8);
             if (!m8) {
               okL8 = false;
               break;
             }
-            left8.push(m8.digit);
+            left8 += String(m8.digit);
+            errSum8 += m8.err;
+            expectedW8 = expectedW8 * 0.6 + m8.width * 0.4;
             pos8 += 4;
           }
-          if (okL8 && checkUniformGuard(runs, pos8, 5, guard8)) {
+          if (okL8 && checkUniformGuard(runs, pos8, 5, expectedW8 / 7)) {
+            var centerMod8 = (runs[pos8] + runs[pos8 + 1] + runs[pos8 + 2] + runs[pos8 + 3] + runs[pos8 + 4]) / 5;
+            expectedW8 = (expectedW8 + centerMod8 * 7) * 0.5;
             pos8 += 5;
-            var right8 = [];
+            var right8 = '';
             var okR8 = true;
-            var tblR8 = [{ parity: 'R', runs: EAN_R_RUNS }];
             for (var b = 0; b < 4; b++) {
-              var mr8 = matchEanDigit(runs, pos8, tblR8);
+              var mr8 = matchEanDigit(runs, pos8, EAN_RIGHT_TABLES, expectedW8);
               if (!mr8) {
                 okR8 = false;
                 break;
               }
-              right8.push(mr8.digit);
+              right8 += String(mr8.digit);
+              errSum8 += mr8.err;
+              expectedW8 = expectedW8 * 0.6 + mr8.width * 0.4;
               pos8 += 4;
             }
-            if (okR8 && checkUniformGuard(runs, pos8, 3, guard8)) {
-              var code8 = left8.join('') + right8.join('');
+            if (okR8 && checkUniformGuard(runs, pos8, 3, expectedW8 / 7)) {
+              var code8 = left8 + right8;
               if (isValidGs1CheckDigit(code8)) {
                 return {
                   barcode: code8,
                   format: 'EAN-8',
                   gs1Valid: true,
+                  err: errSum8 / 8,
                 };
               }
             }
@@ -258,77 +485,117 @@
     return null;
   }
 
-  function matchCode128Symbol(runs, offset) {
-    if (offset + 6 > runs.length) return -1;
+  function matchCode128Symbol(runs, offset, runCount, expectedModWidth) {
+    if (offset + 6 > runCount) return null;
+    var symTotal = 0;
+    for (var k = 0; k < 6; k++) symTotal += runs[offset + k];
+    var symMod = symTotal / 11;
+    if (expectedModWidth > 0 && (symMod < expectedModWidth * 0.6 || symMod > expectedModWidth * 1.6)) {
+      return null;
+    }
+
     var bestSym = -1;
     var bestErr = 99;
     for (var s = 0; s <= 105; s++) {
-      var dist = patternDistance(runs, offset, CODE128_RUNS[s], 11);
-      if (dist.avgErr < bestErr && dist.maxErr <= 0.14) {
-        bestErr = dist.avgErr;
+      var pat = CODE128_RUNS[s];
+      var totalErr = 0;
+      var maxErr = 0;
+      for (var m = 0; m < 6; m++) {
+        var diff = Math.abs(runs[offset + m] / symTotal - pat[m] / 11);
+        totalErr += diff;
+        if (diff > maxErr) maxErr = diff;
+      }
+      if (maxErr <= 0.13 && totalErr < bestErr) {
+        bestErr = totalErr;
         bestSym = s;
       }
     }
-    return bestErr <= 0.32 ? bestSym : -1;
+    if (bestSym === -1 || bestErr > 0.29) return null;
+    return { sym: bestSym, modWidth: symMod, err: bestErr };
   }
 
-  function decodeCode128Runs(runs, barFlags, startOffset) {
-    if (startOffset + 25 > runs.length) return null;
-    // Match Start B (104) or Start C (105)
+  function decodeCode128Runs(runs, barFlags, runCount, startOffset) {
+    if (startOffset + 31 > runCount) return null;
+    if (startOffset <= 0 || barFlags[startOffset - 1]) return null;
+
+    // Match Start A (103), Start B (104), or Start C (105)
+    var dA = patternDistance(runs, startOffset, CODE128_RUNS[103], 11);
     var dB = patternDistance(runs, startOffset, CODE128_RUNS[104], 11);
     var dC = patternDistance(runs, startOffset, CODE128_RUNS[105], 11);
+
     var startSym = -1;
-    if (dB.avgErr <= 0.33 && dB.maxErr <= 0.13 && dB.avgErr <= dC.avgErr) {
-      startSym = 104;
-    } else if (dC.avgErr <= 0.33 && dC.maxErr <= 0.13) {
-      startSym = 105;
+    var bestStartErr = 0.31;
+    var startTotal = 0;
+    var candidatesStart = [
+      { sym: 104, dist: dB },
+      { sym: 105, dist: dC },
+      { sym: 103, dist: dA },
+    ];
+    for (var cs = 0; cs < candidatesStart.length; cs++) {
+      var cand = candidatesStart[cs];
+      if (cand.dist.avgErr <= bestStartErr && cand.dist.maxErr <= 0.125) {
+        bestStartErr = cand.dist.avgErr;
+        startSym = cand.sym;
+        startTotal = cand.dist.total;
+      }
     }
     if (startSym === -1) return null;
 
-    var startModWidth = (startSym === 104 ? dB.total : dC.total) / 11;
+    var curModWidth = startTotal / 11;
+    // Enforce left quiet zone BEFORE decoding payload symbols (huge CPU savings + stops interior noise)
+    if (runs[startOffset - 1] < Math.max(3, curModWidth * 3.5)) {
+      return null;
+    }
+
     var pos = startOffset + 6;
     var syms = [];
+    var errSum = bestStartErr;
     var foundStop = false;
 
-    while (pos + 7 <= runs.length && syms.length < 40) {
-      var dStop = patternDistance(runs, pos, CODE128_RUNS[106], 13);
-      var stopModWidth = dStop.total / 13;
-      if (
-        syms.length >= 2 &&
-        dStop.avgErr <= 0.32 &&
-        dStop.maxErr <= 0.14 &&
-        stopModWidth > startModWidth * 0.45 &&
-        stopModWidth < startModWidth * 2.1 &&
-        hasQuietZones(runs, barFlags, startOffset, pos + 6, startModWidth)
-      ) {
-        var candidateCheckSym = syms[syms.length - 1];
-        var checkWithoutLast = startSym;
-        for (var c = 0; c < syms.length - 1; c++) {
-          checkWithoutLast += syms[c] * (c + 1);
-        }
-        if (checkWithoutLast % 103 === candidateCheckSym) {
-          foundStop = true;
-          break;
+    while (pos + 7 <= runCount && syms.length < 40) {
+      if (syms.length >= 4) {
+        var dStop = patternDistance(runs, pos, CODE128_RUNS[106], 13);
+        var stopModWidth = dStop.total / 13;
+        if (
+          dStop.avgErr <= 0.29 &&
+          dStop.maxErr <= 0.13 &&
+          stopModWidth > curModWidth * 0.55 &&
+          stopModWidth < curModWidth * 1.8 &&
+          hasQuietZones(runs, barFlags, runCount, startOffset, pos + 6, curModWidth)
+        ) {
+          var candidateCheckSym = syms[syms.length - 1];
+          var checkWithoutLast = startSym;
+          for (var c = 0; c < syms.length - 1; c++) {
+            checkWithoutLast += syms[c] * (c + 1);
+          }
+          if (checkWithoutLast % 103 === candidateCheckSym) {
+            foundStop = true;
+            break;
+          }
         }
       }
 
-      var sym = matchCode128Symbol(runs, pos);
-      if (sym === -1) break;
-      syms.push(sym);
+      var symMatch = matchCode128Symbol(runs, pos, runCount, curModWidth);
+      if (!symMatch) break;
+      syms.push(symMatch.sym);
+      errSum += symMatch.err;
+      curModWidth = curModWidth * 0.65 + symMatch.modWidth * 0.35;
       pos += 6;
     }
 
-    if (!foundStop || syms.length < 2) return null;
+    if (!foundStop || syms.length < 4) return null;
     var dataSyms = syms.slice(0, syms.length - 1);
 
-    var mode = startSym === 105 ? 'C' : 'B';
+    var mode = startSym === 105 ? 'C' : startSym === 103 ? 'A' : 'B';
     var out = '';
     for (var k = 0; k < dataSyms.length; k++) {
       var val = dataSyms[k];
-      if (val === 99 && mode === 'B') {
+      if (val === 99 && mode !== 'C') {
         mode = 'C';
-      } else if (val === 100 && mode === 'C') {
+      } else if (val === 100 && mode !== 'B') {
         mode = 'B';
+      } else if (val === 101 && mode !== 'A') {
+        mode = 'A';
       } else if (val >= 103) {
         // Control symbol
       } else if (mode === 'C') {
@@ -348,34 +615,90 @@
       barcode: clean,
       format: 'CODE-128',
       gs1Valid: isValidGs1CheckDigit(clean),
+      err: errSum / (syms.length + 1),
     };
   }
 
-  function extractRunsFromThresholdedRow(lumRow, len, thresholdRow, invert) {
-    var runs = [];
-    var barFlags = [];
-    var curIsBar = invert ? lumRow[0] > thresholdRow[0] : lumRow[0] < thresholdRow[0];
+  function extractRunsIntoBuffers(lumRow, len, thresholds, invert, runs, barFlags) {
+    var count = 0;
+    var curIsBar = invert ? (lumRow[0] > thresholds[0] ? 1 : 0) : (lumRow[0] < thresholds[0] ? 1 : 0);
     var curLen = 1;
     for (var i = 1; i < len; i++) {
-      var isBar = invert ? lumRow[i] > thresholdRow[i] : lumRow[i] < thresholdRow[i];
+      var isBar = invert ? (lumRow[i] > thresholds[i] ? 1 : 0) : (lumRow[i] < thresholds[i] ? 1 : 0);
       if (isBar === curIsBar) {
         curLen++;
       } else {
-        runs.push(curLen);
-        barFlags.push(curIsBar);
+        runs[count] = curLen;
+        barFlags[count] = curIsBar;
+        count++;
         curIsBar = isBar;
         curLen = 1;
       }
     }
-    runs.push(curLen);
-    barFlags.push(curIsBar);
-    return { runs: runs, barFlags: barFlags };
+    runs[count] = curLen;
+    barFlags[count] = curIsBar;
+    count++;
+    return count;
   }
 
-  function computeLocalThresholds(lumRow, len, localWeight) {
+  function fillThresholdsFromPrefix(prefix, len, globalMid, localWeight, thresholdsOut) {
+    var lw = localWeight;
+    var gw = 1 - lw;
+    var halfWin = Math.max(16, Math.floor(len / 14));
+    for (var x = 0; x < len; x++) {
+      var a = x - halfWin;
+      if (a < 0) a = 0;
+      var b = x + halfWin + 1;
+      if (b > len) b = len;
+      var localMean = (prefix[b] - prefix[a]) / (b - a);
+      thresholdsOut[x] = localMean * lw + globalMid * gw;
+    }
+  }
+
+  function tryDecodeWithThresholds(lumRow, len, buf) {
+    var runs = buf.runs;
+    var barFlags = buf.barFlags;
+    var thresholds = buf.thresholds;
+
+    for (var pass = 0; pass < 2; pass++) {
+      var invert = pass === 1;
+      var runCount = extractRunsIntoBuffers(lumRow, len, thresholds, invert, runs, barFlags);
+      if (runCount < 35) continue;
+
+      // Forward scan (left to right): check EAN first (O(1) guard), then Code-128
+      for (var i = 1; i < runCount; i++) {
+        if (!barFlags[i] || runs[i - 1] < 3) continue;
+        var resEan = decodeEanRuns(runs, barFlags, runCount, i);
+        if (resEan) return resEan;
+        var res128 = decodeCode128Runs(runs, barFlags, runCount, i);
+        if (res128) return res128;
+      }
+
+      // Reverse scan in-place (right to left for 180-degree upside-down barcodes)
+      for (var l = 0, r = runCount - 1; l < r; l++, r--) {
+        var tmpR = runs[l];
+        runs[l] = runs[r];
+        runs[r] = tmpR;
+        var tmpB = barFlags[l];
+        barFlags[l] = barFlags[r];
+        barFlags[r] = tmpB;
+      }
+      for (var j = 1; j < runCount; j++) {
+        if (!barFlags[j] || runs[j - 1] < 3) continue;
+        var revEan = decodeEanRuns(runs, barFlags, runCount, j);
+        if (revEan) return revEan;
+        var rev128 = decodeCode128Runs(runs, barFlags, runCount, j);
+        if (rev128) return rev128;
+      }
+    }
+    return null;
+  }
+
+  function scanRowArrayWithBuf(lumRow, len, buf) {
     var minL = 255;
     var maxL = 0;
-    var prefix = new Float32Array(len + 1);
+    var prefix = buf.prefix;
+    prefix[0] = 0;
     for (var i = 0; i < len; i++) {
       var v = lumRow[i];
       if (v < minL) minL = v;
@@ -385,72 +708,33 @@
     if (maxL - minL < 18) return null;
 
     var globalMid = (minL + maxL) * 0.5;
-    var lw = typeof localWeight === 'number' ? localWeight : 0.65;
-    var gw = 1 - lw;
-    var halfWin = Math.max(16, Math.floor(len / 14));
-    var thresholds = new Float32Array(len);
-    for (var x = 0; x < len; x++) {
-      var a = x - halfWin;
-      if (a < 0) a = 0;
-      var b = x + halfWin + 1;
-      if (b > len) b = len;
-      var localMean = (prefix[b] - prefix[a]) / (b - a);
-      thresholds[x] = localMean * lw + globalMid * gw;
-    }
-    return thresholds;
-  }
+    fillThresholdsFromPrefix(prefix, len, globalMid, 0.65, buf.thresholds);
+    var hit = tryDecodeWithThresholds(lumRow, len, buf);
+    if (hit) return hit;
 
-  function tryDecodeWithThresholds(lumRow, len, thresholds) {
-    for (var pass = 0; pass < 2; pass++) {
-      var invert = pass === 1;
-      var encoded = extractRunsFromThresholdedRow(lumRow, len, thresholds, invert);
-      var runs = encoded.runs;
-      var barFlags = encoded.barFlags;
-      if (runs.length < 30) continue;
-
-      // Forward scan (left to right)
-      for (var i = 0; i < runs.length; i++) {
-        if (!barFlags[i]) continue;
-        if (i > 0 && runs[i - 1] < 2) continue;
-        var res128 = decodeCode128Runs(runs, barFlags, i);
-        if (res128) return res128;
-        var resEan = decodeEanRuns(runs, barFlags, i);
-        if (resEan) return resEan;
-      }
-
-      // Reverse scan (right to left for 180-degree upside-down barcodes)
-      var revRuns = runs.slice().reverse();
-      var revBars = barFlags.slice().reverse();
-      for (var r = 0; r < revRuns.length; r++) {
-        if (!revBars[r]) continue;
-        if (r > 0 && revRuns[r - 1] < 2) continue;
-        var rev128 = decodeCode128Runs(revRuns, revBars, r);
-        if (rev128) return rev128;
-        var revEan = decodeEanRuns(revRuns, revBars, r);
-        if (revEan) return revEan;
-      }
-    }
-    return null;
+    // Fallback for uneven lighting / curved package shadows & glare (reusing prefix!)
+    fillThresholdsFromPrefix(prefix, len, globalMid, 0.86, buf.thresholds);
+    return tryDecodeWithThresholds(lumRow, len, buf);
   }
 
   function scanRowArray(lumRow, len) {
-    var primaryThresholds = computeLocalThresholds(lumRow, len, 0.65);
-    if (!primaryThresholds) return null;
-
-    var hit = tryDecodeWithThresholds(lumRow, len, primaryThresholds);
-    if (hit) return hit;
-
-    // Fallback for uneven lighting / curved package shadows & glare
-    var shadowThresholds = computeLocalThresholds(lumRow, len, 0.86);
-    if (shadowThresholds) {
-      return tryDecodeWithThresholds(lumRow, len, shadowThresholds);
-    }
-
-    return null;
+    var buf = ensureWorkBuffers(len);
+    var hit = scanRowArrayWithBuf(lumRow, len, buf);
+    if (!hit) return null;
+    return {
+      barcode: hit.barcode,
+      format: hit.format,
+      gs1Valid: hit.gs1Valid,
+    };
   }
 
   function pixelLumWhiteBg(data, idx) {
-    var alpha = data[idx + 3] / 255;
+    var a = data[idx + 3];
+    if (a === 255) {
+      return (data[idx] * 54 + data[idx + 1] * 183 + data[idx + 2] * 19) >> 8;
+    }
+    if (a === 0) return 255;
+    var alpha = a / 255;
     var r = data[idx] * alpha + 255 * (1 - alpha);
     var g = data[idx + 1] * alpha + 255 * (1 - alpha);
     var b = data[idx + 2] * alpha + 255 * (1 - alpha);
@@ -486,83 +770,254 @@
     }
   }
 
+  function recordVote(tracker, hit) {
+    var code = hit.barcode;
+    tracker.votes[code] = (tracker.votes[code] || 0) + 1;
+    tracker.hitMap[code] = hit;
+    if (tracker.bestErr[code] === undefined || hit.err < tracker.bestErr[code]) {
+      tracker.bestErr[code] = hit.err;
+    }
+    if (hit.gs1Valid && tracker.votes[code] >= 2) {
+      return true;
+    }
+    if (!hit.gs1Valid && tracker.votes[code] >= 3) {
+      return true;
+    }
+    return false;
+  }
+
+  function pickConsensusWinner(tracker, allowSingleGs1Crisp) {
+    var keys = Object.keys(tracker.votes);
+    if (keys.length === 0) return null;
+
+    keys.sort(function (a, b) {
+      var ga = tracker.hitMap[a].gs1Valid ? 1 : 0;
+      var gb = tracker.hitMap[b].gs1Valid ? 1 : 0;
+      if (ga !== gb) return gb - ga;
+      var diff = tracker.votes[b] - tracker.votes[a];
+      if (diff !== 0) return diff;
+      return tracker.bestErr[a] - tracker.bestErr[b];
+    });
+
+    var topCode = keys[0];
+    var topHit = tracker.hitMap[topCode];
+    var voteCount = tracker.votes[topCode];
+    var minErr = tracker.bestErr[topCode];
+
+    if (voteCount >= 2) {
+      return {
+        barcode: topHit.barcode,
+        format: topHit.format,
+        gs1Valid: topHit.gs1Valid,
+        votes: voteCount,
+        avgErr: minErr,
+      };
+    }
+
+    // Single-scanline hit is accepted ONLY for GS1-valid EAN barcodes with ultra-low pattern error
+    if (allowSingleGs1Crisp && topHit.gs1Valid && minErr <= 0.11) {
+      return {
+        barcode: topHit.barcode,
+        format: topHit.format,
+        gs1Valid: topHit.gs1Valid,
+        votes: voteCount,
+        avgErr: minErr,
+      };
+    }
+
+    return null;
+  }
+
   /**
-   * Decode a 1D barcode from RGBA ImageData (canvas.getContext('2d').getImageData(...)).
-   * Supports horizontal, 180-degree inverted, 90-degree vertical, and slight-tilt orientations.
+   * Decode a 1D barcode from RGBA ImageData with consensus & quality metadata.
    */
-  function decodeFromImageData(imageData, options) {
+  function decodeWithMeta(imageData, options) {
     if (!imageData || !imageData.data || !imageData.width || !imageData.height) {
       return null;
     }
     var data = imageData.data;
     var w = imageData.width;
     var h = imageData.height;
+    var fastMode = Boolean(options && options.fastMode);
     var checkVertical = !options || options.checkVertical !== false;
+    var includeTilt = !options || options.includeTilt !== false;
+
+    var maxDim = w > h ? w : h;
+    var buf = ensureWorkBuffers(maxDim);
+    var lumH = buf.lum;
+    var tracker = {
+      votes: Object.create(null),
+      bestErr: Object.create(null),
+      hitMap: Object.create(null),
+    };
 
     // 1. Horizontal 3-row smoothed scanlines across 6%..94% height
-    var rowCount = Math.min(35, h);
-    var lumH = new Float32Array(w);
-    var votes = Object.create(null);
-    var hitMap = Object.create(null);
-
+    var rowCount = Math.min(fastMode ? 19 : 31, h);
     for (var s = 0; s < rowCount; s++) {
       var frac = 0.06 + (0.88 * s) / Math.max(1, rowCount - 1);
       var y = Math.min(h - 1, Math.max(0, Math.floor(h * frac)));
       fillSmoothedHorizontalRow(data, w, h, y, lumH);
-      var hit = scanRowArray(lumH, w);
-      if (hit) {
-        votes[hit.barcode] = (votes[hit.barcode] || 0) + 1;
-        hitMap[hit.barcode] = hit;
-        if (votes[hit.barcode] >= 2) {
-          return hit;
-        }
+      var hit = scanRowArrayWithBuf(lumH, w, buf);
+      if (hit && recordVote(tracker, hit)) {
+        return pickConsensusWinner(tracker, true);
       }
     }
 
-    var keys = Object.keys(votes);
-    if (keys.length > 0) {
-      keys.sort(function (a, b) {
-        return votes[b] - votes[a];
-      });
-      return hitMap[keys[0]];
-    }
+    var hWinner = pickConsensusWinner(tracker, !fastMode);
+    if (hWinner) return hWinner;
 
     // 2. Slight-tilt diagonal scanlines around center bands for hand-held photos
-    var tiltOffsets = [-0.16, -0.08, 0.08, 0.16];
-    var centerFracs = [0.35, 0.5, 0.65];
-    for (var cf = 0; cf < centerFracs.length; cf++) {
-      for (var to = 0; to < tiltOffsets.length; to++) {
-        var baseY = h * centerFracs[cf];
-        var spanY = h * tiltOffsets[to];
-        for (var tx = 0; tx < w; tx++) {
-          var tFrac = tx / Math.max(1, w - 1);
-          var ty = Math.min(h - 1, Math.max(0, Math.round(baseY + (tFrac - 0.5) * spanY)));
-          lumH[tx] = pixelLumWhiteBg(data, (ty * w + tx) * 4);
+    if (includeTilt) {
+      var tiltOffsets = fastMode ? [-0.12, 0.12] : [-0.16, -0.08, 0.08, 0.16];
+      var centerFracs = fastMode ? [0.42, 0.58] : [0.35, 0.5, 0.65];
+      for (var cf = 0; cf < centerFracs.length; cf++) {
+        for (var to = 0; to < tiltOffsets.length; to++) {
+          var baseY = h * centerFracs[cf];
+          var spanY = h * tiltOffsets[to];
+          for (var tx = 0; tx < w; tx++) {
+            var tFrac = tx / Math.max(1, w - 1);
+            var ty = Math.min(h - 1, Math.max(0, Math.round(baseY + (tFrac - 0.5) * spanY)));
+            lumH[tx] = pixelLumWhiteBg(data, (ty * w + tx) * 4);
+          }
+          var tHit = scanRowArrayWithBuf(lumH, w, buf);
+          if (tHit && recordVote(tracker, tHit)) {
+            return pickConsensusWinner(tracker, true);
+          }
         }
-        var tHit = scanRowArray(lumH, w);
-        if (tHit) return tHit;
       }
+      var tWinner = pickConsensusWinner(tracker, true);
+      if (tWinner) return tWinner;
     }
 
     // 3. Vertical orientation (90 degrees rotated, e.g. side of bottle/package)
     if (checkVertical) {
-      var colCount = Math.min(21, w);
-      var lumV = new Float32Array(h);
+      var colCount = Math.min(fastMode ? 13 : 21, w);
+      var lumV = buf.lum;
       for (var c = 0; c < colCount; c++) {
         var xFrac = 0.08 + (0.84 * c) / Math.max(1, colCount - 1);
         var colX = Math.min(w - 1, Math.max(0, Math.floor(w * xFrac)));
         fillSmoothedVerticalCol(data, w, h, colX, lumV);
-        var vHit = scanRowArray(lumV, h);
-        if (vHit) return vHit;
+        var vHit = scanRowArrayWithBuf(lumV, h, buf);
+        if (vHit && recordVote(tracker, vHit)) {
+          return pickConsensusWinner(tracker, true);
+        }
       }
+      var vWinner = pickConsensusWinner(tracker, true);
+      if (vWinner) return vWinner;
     }
 
     return null;
   }
 
+  /**
+   * Decode a 1D barcode from RGBA ImageData (returns { barcode, format, gs1Valid } or null).
+   */
+  function decodeFromImageData(imageData, options) {
+    var meta = decodeWithMeta(imageData, options);
+    if (!meta) return null;
+    return {
+      barcode: meta.barcode,
+      format: meta.format,
+      gs1Valid: meta.gs1Valid,
+    };
+  }
+
+  /**
+   * Multi-frame temporal consensus tracker to eliminate single-frame barcode & OCR misreads.
+   */
+  function createConsensusTracker(options) {
+    var barWindowMs = (options && options.barWindowMs) || 2400;
+    var ocrWindowMs = (options && options.ocrWindowMs) || 4500;
+    var history = [];
+
+    function reset() {
+      history = [];
+    }
+
+    function push(detection, nowTs) {
+      if (!detection || !detection.barcode) {
+        return { shouldLock: false, count: 0, required: 2, barcode: '' };
+      }
+      var now = typeof nowTs === 'number' ? nowTs : Date.now();
+      var code = normalizeBarcode(detection.barcode);
+      if (!code) {
+        return { shouldLock: false, count: 0, required: 2, barcode: '' };
+      }
+
+      var isOcr = Boolean(detection.isOcr);
+      var gs1Valid = Boolean(detection.gs1Valid);
+      var votes = typeof detection.votes === 'number' ? detection.votes : 1;
+      var avgErr = typeof detection.avgErr === 'number' ? detection.avgErr : 0.2;
+      var ttl = isOcr ? ocrWindowMs : barWindowMs;
+
+      history = history.filter(function (entry) {
+        var entryTtl = entry.isOcr ? ocrWindowMs : barWindowMs;
+        return now - entry.ts <= entryTtl;
+      });
+
+      history.push({
+        barcode: code,
+        isOcr: isOcr,
+        gs1Valid: gs1Valid,
+        votes: votes,
+        ts: now,
+      });
+
+      var count = 0;
+      var highVoteCount = 0;
+      for (var i = 0; i < history.length; i++) {
+        if (history[i].barcode === code && now - history[i].ts <= ttl) {
+          count++;
+          if (history[i].votes >= 3) highVoteCount++;
+        }
+      }
+
+      if (isOcr) {
+        if (!gs1Valid) {
+          return { shouldLock: false, count: count, required: 0, barcode: code };
+        }
+        var requiredOcr = code.length >= 12 ? 2 : 3;
+        return {
+          shouldLock: count >= requiredOcr,
+          count: count,
+          required: requiredOcr,
+          barcode: code,
+        };
+      }
+
+      // Optical bar decoding: allow instant 1-frame lock only for crisp >=4-scanline GS1 EAN-13/UPC-A
+      if (gs1Valid && code.length >= 12 && votes >= 4 && avgErr <= 0.09) {
+        return { shouldLock: true, count: count, required: 1, barcode: code };
+      }
+
+      if (gs1Valid) {
+        return { shouldLock: count >= 2, count: count, required: 2, barcode: code };
+      }
+
+      // Non-GS1 (e.g. Code-128 catalog ID): require 3 reads or 2 high-vote (>=3 scanlines) reads
+      var requiredNonGs1 = highVoteCount >= 2 ? 2 : 3;
+      return {
+        shouldLock: count >= requiredNonGs1 || highVoteCount >= 2,
+        count: count,
+        required: requiredNonGs1,
+        barcode: code,
+      };
+    }
+
+    return {
+      push: push,
+      reset: reset,
+    };
+  }
+
   return {
     decodeFromImageData: decodeFromImageData,
+    decodeWithMeta: decodeWithMeta,
     scanRowArray: scanRowArray,
     isValidGs1CheckDigit: isValidGs1CheckDigit,
+    normalizeBarcode: normalizeBarcode,
+    detectFormat: detectFormat,
+    extractBarcodeCandidates: extractBarcodeCandidates,
+    createConsensusTracker: createConsensusTracker,
   };
 });

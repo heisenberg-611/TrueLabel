@@ -1,9 +1,10 @@
 /**
  * TrueLabel Public Camera & Photo Barcode Scanner
  * Combines:
- *  1) Zero-dependency local 1D scanline decoder (TrueLabelBarcodeDecoder: EAN-13/UPC-A/EAN-8/Code-128)
- *  2) Browser-native BarcodeDetector when available
- *  3) Tesseract.js OCR printed-digit fallback (cropped digit band + full frame)
+ *  1) Hardware-accelerated native BarcodeDetector when supported
+ *  2) Zero-dependency local 1D scanline decoder (TrueLabelBarcodeDecoder: EAN-13/UPC-A/EAN-8/Code-128)
+ *  3) Lazy, serialized Tesseract.js OCR printed-digit fallback (digit strip + adaptive full frame)
+ *  4) Multi-frame temporal consensus & adaptive device scaling (smooth on low-config devices)
  * Locks and persists each completed scan so results remain visible without overwriting.
  */
 (function () {
@@ -13,9 +14,8 @@
     'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
   var RECENT_SCANS_KEY = 'truelabel_recent_scans_v1';
   var ACTIVE_SCAN_KEY = 'truelabel_active_scan_v1';
-  var OCR_LOOP_INTERVAL_MS = 950;
-  var BARCODE_LOOP_INTERVAL_MS = 180;
   var COOLDOWN_MS = 3000;
+  var OCR_AUTO_WARMUP_DELAY_MS = 2800;
 
   var els = {
     statusDot: document.getElementById('scanner-status-dot'),
@@ -60,25 +60,55 @@
 
   if (!els.video || !els.barcodeInput) return;
 
+  var decoderLib = window.TrueLabelBarcodeDecoder || null;
+
   var state = {
     stream: null,
     isScanning: false,
     scanLocked: false,
     lastSource: '',
     frameTick: 0,
+    scanStartedAt: 0,
     torchOn: false,
     ocrWorker: null,
     ocrLoadingPromise: null,
+    ocrQueue: Promise.resolve(),
+    ocrLastParamsKey: '',
     ocrBusy: false,
     ocrFailed: false,
     barcodeDetector: null,
+    barcodeDetectorChecked: false,
     ocrTimer: null,
     barcodeTimer: null,
     lastLookupCode: '',
     lastLookupAt: 0,
     redirectTimer: null,
     currentEngineLabel: '',
+    adaptiveLowEnd: false,
+    slowFrameStreak: 0,
+    activeObjectUrl: '',
+    pausedByVisibility: false,
+    consensus:
+      decoderLib && typeof decoderLib.createConsensusTracker === 'function'
+        ? decoderLib.createConsensusTracker()
+        : null,
   };
+
+  function getDeviceProfile() {
+    var mem = typeof navigator.deviceMemory === 'number' ? navigator.deviceMemory : 4;
+    var cores = typeof navigator.hardwareConcurrency === 'number' ? navigator.hardwareConcurrency : 4;
+    var lowEnd = state.adaptiveLowEnd || mem <= 2 || cores <= 4;
+    return {
+      lowEnd: lowEnd,
+      cameraMaxW: lowEnd ? 1280 : 1920,
+      cameraMaxH: lowEnd ? 720 : 1080,
+      roiMaxW: lowEnd ? 640 : 880,
+      wideMaxW: lowEnd ? 640 : 960,
+      photoMaxDim: lowEnd ? 1200 : 1600,
+      barBaseIntervalMs: lowEnd ? 240 : 160,
+      ocrIntervalMs: lowEnd ? 1600 : 1050,
+    };
+  }
 
   function getEngineMode() {
     return els.engineMode ? els.engineMode.value || 'auto' : 'auto';
@@ -92,28 +122,33 @@
     return getEngineMode() !== 'barcode';
   }
 
-  // --- Pure Barcode Extraction & GS1 Validation ---
+  // --- Shared Normalization, GS1 Validation & Candidate Parsing ---
 
   function normalizeBarcode(raw) {
+    if (decoderLib && typeof decoderLib.normalizeBarcode === 'function') {
+      return decoderLib.normalizeBarcode(raw);
+    }
     if (!raw || typeof raw !== 'string') return '';
     return raw.trim().replace(/[\s\-_().\u200B-\u200D\uFEFF]+/g, '');
   }
 
   function isValidGs1CheckDigit(digits) {
-    if (!/^\d{8}$|^\d{12}$|^\d{13}$|^\d{14}$/.test(digits)) {
-      return false;
+    if (decoderLib && typeof decoderLib.isValidGs1CheckDigit === 'function') {
+      return decoderLib.isValidGs1CheckDigit(digits);
     }
+    if (!/^\d{8}$|^\d{12}$|^\d{13}$|^\d{14}$/.test(digits)) return false;
     var checkDigit = Number(digits.charAt(digits.length - 1));
     var sum = 0;
     for (var i = digits.length - 2, pos = 0; i >= 0; i--, pos++) {
-      var weight = pos % 2 === 0 ? 3 : 1;
-      sum += Number(digits.charAt(i)) * weight;
+      sum += Number(digits.charAt(i)) * (pos % 2 === 0 ? 3 : 1);
     }
-    var computed = (10 - (sum % 10)) % 10;
-    return computed === checkDigit;
+    return (10 - (sum % 10)) % 10 === checkDigit;
   }
 
   function detectFormat(digits) {
+    if (decoderLib && typeof decoderLib.detectFormat === 'function') {
+      return decoderLib.detectFormat(digits);
+    }
     if (digits.length === 13) return 'EAN-13';
     if (digits.length === 12) return 'UPC-A';
     if (digits.length === 8) return 'EAN-8';
@@ -122,54 +157,19 @@
   }
 
   function extractBarcodeCandidates(ocrText) {
-    if (!ocrText || typeof ocrText !== 'string') return [];
-    var seen = new Set();
-    var lines = ocrText.split(/\r?\n/);
+    if (decoderLib && typeof decoderLib.extractBarcodeCandidates === 'function') {
+      return decoderLib.extractBarcodeCandidates(ocrText);
+    }
+    return [];
+  }
 
-    lines.forEach(function (line) {
-      var grouped = line.match(/\d(?:[\d \t-]{5,22}\d)/g) || [];
-      grouped.forEach(function (m) {
-        var digitsOnly = m.replace(/\D/g, '');
-        if (digitsOnly.length >= 8 && digitsOnly.length <= 14) {
-          seen.add(digitsOnly);
-        } else if (digitsOnly.length > 14) {
-          [13, 12, 8].forEach(function (winLen) {
-            for (var i = 0; i <= digitsOnly.length - winLen; i++) {
-              var slice = digitsOnly.slice(i, i + winLen);
-              if (isValidGs1CheckDigit(slice)) {
-                seen.add(slice);
-              }
-            }
-          });
-        }
-      });
-
-      var contiguous = line.match(/\d{8,14}/g) || [];
-      contiguous.forEach(function (d) {
-        seen.add(d);
-      });
-    });
-
-    var candidates = [];
-    seen.forEach(function (digits) {
-      var gs1Valid = isValidGs1CheckDigit(digits);
-      var format = detectFormat(digits);
-      var score = gs1Valid ? 100 : 20;
-      if (digits.length === 13) score += 30;
-      else if (digits.length === 12) score += 25;
-      else if (digits.length === 8) score += 15;
-      else if (digits.length === 14) score += 10;
-      candidates.push({
-        barcode: digits,
-        format: format,
-        gs1Valid: gs1Valid,
-        score: score,
-      });
-    });
-
-    return candidates.sort(function (a, b) {
-      return b.score - a.score;
-    });
+  function revokeActiveObjectUrl() {
+    if (state.activeObjectUrl) {
+      try {
+        URL.revokeObjectURL(state.activeObjectUrl);
+      } catch (e) {}
+      state.activeObjectUrl = '';
+    }
   }
 
   // --- UI Helpers ---
@@ -273,7 +273,6 @@
   }
 
   function setPrimaryScanButtonMode(mode) {
-    // mode: 'standby' | 'live' | 'locked'
     if (mode === 'live') {
       if (els.startBtn) els.startBtn.classList.add('hidden');
       if (els.rescanBtn) els.rescanBtn.classList.add('hidden');
@@ -377,14 +376,14 @@
     } catch (e) {}
   }
 
-  // --- Canvas Drawing (White Quiet Zone) & Contrast Preprocessing ---
+  // --- Canvas Drawing (White Quiet Zone) & Adaptive Contrast Preprocessing ---
 
   function drawPaddedWhiteCanvas(source, sx, sy, sw, sh, targetCanvas, dw, dh, pad) {
-    var margin = typeof pad === 'number' ? pad : 24;
+    var margin = typeof pad === 'number' ? pad : 20;
     var w = dw + margin * 2;
     var h = dh + margin * 2;
-    targetCanvas.width = w;
-    targetCanvas.height = h;
+    if (targetCanvas.width !== w) targetCanvas.width = w;
+    if (targetCanvas.height !== h) targetCanvas.height = h;
     var ctx = targetCanvas.getContext('2d', { willReadFrequently: true });
     ctx.fillStyle = '#FFFFFF';
     ctx.fillRect(0, 0, w, h);
@@ -392,25 +391,78 @@
     return { canvas: targetCanvas, ctx: ctx, width: w, height: h };
   }
 
-  function applyBarcodeContrastPreprocess(ctx, width, height) {
+  /**
+   * Adaptive histogram percentile contrast stretch (2%..98%) so dim grocery aisles
+   * don't crush to black and sunlit/glossy wrappers don't blow out to white.
+   */
+  function applyAdaptiveContrastPreprocess(ctx, width, height) {
     var imgData = ctx.getImageData(0, 0, width, height);
     var data = imgData.data;
-    var contrast = 1.65;
-    var intercept = 128 * (1 - contrast);
+    var totalPixels = width * height;
+    if (totalPixels === 0) return;
 
-    for (var i = 0; i < data.length; i += 4) {
-      var alpha = data[i + 3] / 255;
-      var r = data[i] * alpha + 255 * (1 - alpha);
-      var g = data[i + 1] * alpha + 255 * (1 - alpha);
-      var b = data[i + 2] * alpha + 255 * (1 - alpha);
-      var lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-      var adjusted = lum * contrast + intercept;
-      if (adjusted < 0) adjusted = 0;
-      else if (adjusted > 255) adjusted = 255;
-      data[i] = adjusted;
-      data[i + 1] = adjusted;
-      data[i + 2] = adjusted;
-      data[i + 3] = 255;
+    var hist = new Uint32Array(256);
+    var lumBuf = new Uint8Array(totalPixels);
+
+    for (var i = 0, p = 0; i < data.length; i += 4, p++) {
+      var a = data[i + 3];
+      var lum;
+      if (a === 255) {
+        lum = (data[i] * 54 + data[i + 1] * 183 + data[i + 2] * 19) >> 8;
+      } else if (a === 0) {
+        lum = 255;
+      } else {
+        var alpha = a / 255;
+        var r = data[i] * alpha + 255 * (1 - alpha);
+        var g = data[i + 1] * alpha + 255 * (1 - alpha);
+        var b = data[i + 2] * alpha + 255 * (1 - alpha);
+        lum = Math.round(0.2126 * r + 0.7152 * g + 0.0722 * b);
+      }
+      lumBuf[p] = lum;
+      hist[lum]++;
+    }
+
+    var lowCut = Math.floor(totalPixels * 0.02);
+    var highCut = Math.floor(totalPixels * 0.98);
+    var acc = 0;
+    var lowVal = 0;
+    var highVal = 255;
+    var foundLow = false;
+
+    for (var bin = 0; bin < 256; bin++) {
+      acc += hist[bin];
+      if (!foundLow && acc >= lowCut) {
+        lowVal = bin;
+        foundLow = true;
+      }
+      if (acc >= highCut) {
+        highVal = bin;
+        break;
+      }
+    }
+
+    var span = highVal - lowVal;
+    if (span < 20) {
+      // Very flat contrast: fall back to gentle stretch around mean
+      lowVal = Math.max(0, lowVal - 18);
+      highVal = Math.min(255, highVal + 18);
+      span = Math.max(1, highVal - lowVal);
+    }
+
+    var lut = new Uint8ClampedArray(256);
+    for (var k = 0; k < 256; k++) {
+      var norm = (k - lowVal) / span;
+      if (norm <= 0) lut[k] = 0;
+      else if (norm >= 1) lut[k] = 255;
+      else lut[k] = Math.round(norm * 255);
+    }
+
+    for (var j = 0, q = 0; j < data.length; j += 4, q++) {
+      var v = lut[lumBuf[q]];
+      data[j] = v;
+      data[j + 1] = v;
+      data[j + 2] = v;
+      data[j + 3] = 255;
     }
     ctx.putImageData(imgData, 0, 0);
   }
@@ -419,6 +471,7 @@
     var video = els.video;
     if (!video || !video.videoWidth || !video.videoHeight || !els.roiCanvas) return null;
 
+    var profile = getDeviceProfile();
     var vw = video.videoWidth;
     var vh = video.videoHeight;
 
@@ -428,17 +481,20 @@
     var sw = Math.floor(vw * 0.84);
     var sh = Math.floor(vh * 0.44);
 
-    var scale = sw < 640 ? 2 : 1.35;
-    var dw = Math.round(sw * scale);
-    var dh = Math.round(sh * scale);
+    // Cap ROI width to keep per-frame CPU bounded on high-res mobile cameras & low-config devices
+    var targetW = sw < 540 ? Math.min(profile.roiMaxW, Math.round(sw * 1.35)) : Math.min(sw, profile.roiMaxW);
+    var scale = targetW / sw;
+    var dw = Math.max(240, Math.round(sw * scale));
+    var dh = Math.max(110, Math.round(sh * scale));
 
-    return drawPaddedWhiteCanvas(video, sx, sy, sw, sh, els.roiCanvas, dw, dh, 24);
+    return drawPaddedWhiteCanvas(video, sx, sy, sw, sh, els.roiCanvas, dw, dh, 20);
   }
 
   function captureVideoWideFrame() {
     var video = els.video;
     if (!video || !video.videoWidth || !video.videoHeight || !els.fullCanvas) return null;
 
+    var profile = getDeviceProfile();
     var vw = video.videoWidth;
     var vh = video.videoHeight;
     var sx = Math.floor(vw * 0.05);
@@ -446,10 +502,11 @@
     var sw = Math.floor(vw * 0.9);
     var sh = Math.floor(vh * 0.72);
 
-    var dw = Math.min(1600, Math.round(sw * 1.15));
-    var dh = Math.min(1200, Math.round(sh * 1.15));
+    var scale = Math.min(1, profile.wideMaxW / sw);
+    var dw = Math.max(280, Math.round(sw * scale));
+    var dh = Math.max(200, Math.round(sh * scale));
 
-    return drawPaddedWhiteCanvas(video, sx, sy, sw, sh, els.fullCanvas, dw, dh, 24);
+    return drawPaddedWhiteCanvas(video, sx, sy, sw, sh, els.fullCanvas, dw, dh, 20);
   }
 
   function captureSnapshotDataUrlFromVideo() {
@@ -457,45 +514,43 @@
     if (!video || !video.videoWidth || !video.videoHeight) return '';
     try {
       var snapCanvas = document.createElement('canvas');
-      var maxW = 1280;
+      var maxW = 960;
       var scale = Math.min(1, maxW / video.videoWidth);
       snapCanvas.width = Math.round(video.videoWidth * scale);
       snapCanvas.height = Math.round(video.videoHeight * scale);
       var ctx = snapCanvas.getContext('2d');
       ctx.drawImage(video, 0, 0, snapCanvas.width, snapCanvas.height);
-      return snapCanvas.toDataURL('image/jpeg', 0.86);
+      return snapCanvas.toDataURL('image/jpeg', 0.82);
     } catch (e) {
       return '';
     }
   }
 
+  /**
+   * Crop the printed-digit band underneath standard 1D barcodes (lower ~44% of ROI),
+   * upscale slightly if small for Tesseract LSTM, and apply adaptive contrast normalization.
+   */
   function createLowerDigitBandCanvas(sourceCanvas) {
     if (!sourceCanvas || sourceCanvas.width < 40 || sourceCanvas.height < 40) return null;
     var crop = document.createElement('canvas');
-    var sy = Math.floor(sourceCanvas.height * 0.48);
+    var sy = Math.floor(sourceCanvas.height * 0.56);
     var sh = Math.max(24, sourceCanvas.height - sy);
+    var upscale = sh < 84 ? Math.min(2, 96 / sh) : 1;
+    var dw = Math.min(1100, Math.round(sourceCanvas.width * upscale));
+    var dh = Math.round(sh * (dw / sourceCanvas.width));
     var pad = 16;
-    crop.width = sourceCanvas.width + pad * 2;
-    crop.height = sh + pad * 2;
+
+    crop.width = dw + pad * 2;
+    crop.height = dh + pad * 2;
     var ctx = crop.getContext('2d', { willReadFrequently: true });
     ctx.fillStyle = '#FFFFFF';
     ctx.fillRect(0, 0, crop.width, crop.height);
-    ctx.drawImage(
-      sourceCanvas,
-      0,
-      sy,
-      sourceCanvas.width,
-      sh,
-      pad,
-      pad,
-      sourceCanvas.width,
-      sh,
-    );
-    applyBarcodeContrastPreprocess(ctx, crop.width, crop.height);
+    ctx.drawImage(sourceCanvas, 0, sy, sourceCanvas.width, sh, pad, pad, dw, dh);
+    applyAdaptiveContrastPreprocess(ctx, crop.width, crop.height);
     return crop;
   }
 
-  // --- Tesseract.js Lazy Loader ---
+  // --- Tesseract.js Lazy, Serialized Worker ---
 
   function loadScriptOnce(src) {
     return new Promise(function (resolve, reject) {
@@ -533,7 +588,7 @@
       return state.ocrLoadingPromise;
     }
 
-    if (els.ocrEngineBadge && !shouldUseBarcodeBars()) {
+    if (els.ocrEngineBadge && !state.scanLocked) {
       els.ocrEngineBadge.textContent = 'Loading Tesseract OCR...';
     }
 
@@ -552,17 +607,11 @@
         });
       })
       .then(function (worker) {
-        return worker
-          .setParameters({
-            tessedit_char_whitelist: '0123456789',
-            tessedit_pageseg_mode: '7',
-          })
-          .then(function () {
-            state.ocrWorker = worker;
-            state.ocrLoadingPromise = null;
-            state.ocrFailed = false;
-            return worker;
-          });
+        state.ocrWorker = worker;
+        state.ocrLastParamsKey = '';
+        state.ocrLoadingPromise = null;
+        state.ocrFailed = false;
+        return worker;
       })
       .catch(function (err) {
         state.ocrLoadingPromise = null;
@@ -573,48 +622,94 @@
     return state.ocrLoadingPromise;
   }
 
-  function runOcrOnCanvas(canvas, psmMode) {
-    return ensureOcrWorker().then(function (worker) {
-      return worker
-        .setParameters({
-          tessedit_char_whitelist: '0123456789',
-          tessedit_pageseg_mode: psmMode || '7',
-        })
-        .then(function () {
+  /**
+   * Run Tesseract OCR serialized through state.ocrQueue so concurrent callers never
+   * clobber worker.setParameters() or cause parallel WASM contention on low-end devices.
+   */
+  function runOcrOnCanvas(canvas, psmMode, whitelist) {
+    var mode = psmMode || '7';
+    var wl = typeof whitelist === 'string' ? whitelist : '0123456789 ';
+    var paramsKey = mode + '|' + wl;
+
+    var job = state.ocrQueue.then(function () {
+      return ensureOcrWorker().then(function (worker) {
+        var prep =
+          state.ocrLastParamsKey === paramsKey
+            ? Promise.resolve()
+            : worker
+                .setParameters({
+                  tessedit_char_whitelist: wl,
+                  tessedit_pageseg_mode: mode,
+                })
+                .then(function () {
+                  state.ocrLastParamsKey = paramsKey;
+                });
+        return prep.then(function () {
           return worker.recognize(canvas);
         });
+      });
     });
+
+    // Keep queue alive even if a single OCR call fails
+    state.ocrQueue = job.catch(function () {});
+    return job;
   }
 
-  // --- Barcode Bar Decoders (Pure-JS Scanline + Native BarcodeDetector) ---
+  // --- Barcode Bar Decoders (Native BarcodeDetector First + Pure-JS Scanline Fallback) ---
 
   function initBarcodeDetector() {
-    if (state.barcodeDetector) return state.barcodeDetector;
-    if ('BarcodeDetector' in window) {
-      try {
-        state.barcodeDetector = new window.BarcodeDetector({
-          formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'itf'],
-        });
-      } catch (e) {
-        state.barcodeDetector = null;
-      }
+    if (state.barcodeDetectorChecked) {
+      return Promise.resolve(state.barcodeDetector);
     }
-    return state.barcodeDetector;
-  }
-
-  function runLocalBarcodeDecoder(ctx, width, height) {
-    if (!shouldUseBarcodeBars()) return null;
-    if (!window.TrueLabelBarcodeDecoder || typeof window.TrueLabelBarcodeDecoder.decodeFromImageData !== 'function') {
-      return null;
+    state.barcodeDetectorChecked = true;
+    if (!('BarcodeDetector' in window)) {
+      return Promise.resolve(null);
+    }
+    var desired = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'itf'];
+    if (typeof window.BarcodeDetector.getSupportedFormats === 'function') {
+      return window.BarcodeDetector.getSupportedFormats()
+        .then(function (supported) {
+          var filtered = desired.filter(function (f) {
+            return supported.indexOf(f) !== -1;
+          });
+          if (filtered.length === 0) return null;
+          state.barcodeDetector = new window.BarcodeDetector({ formats: filtered });
+          return state.barcodeDetector;
+        })
+        .catch(function () {
+          try {
+            state.barcodeDetector = new window.BarcodeDetector({ formats: desired });
+          } catch (e) {
+            state.barcodeDetector = null;
+          }
+          return state.barcodeDetector;
+        });
     }
     try {
+      state.barcodeDetector = new window.BarcodeDetector({ formats: desired });
+    } catch (e) {
+      state.barcodeDetector = null;
+    }
+    return Promise.resolve(state.barcodeDetector);
+  }
+
+  function runLocalBarcodeDecoder(ctx, width, height, decodeOptions) {
+    if (!shouldUseBarcodeBars()) return null;
+    if (!decoderLib) return null;
+    try {
       var imgData = ctx.getImageData(0, 0, width, height);
-      var hit = window.TrueLabelBarcodeDecoder.decodeFromImageData(imgData);
+      var hit =
+        typeof decoderLib.decodeWithMeta === 'function'
+          ? decoderLib.decodeWithMeta(imgData, decodeOptions)
+          : decoderLib.decodeFromImageData(imgData, decodeOptions);
       if (hit && hit.barcode) {
         return {
           barcode: hit.barcode,
           format: hit.format || detectFormat(hit.barcode),
           gs1Valid: Boolean(hit.gs1Valid),
+          votes: typeof hit.votes === 'number' ? hit.votes : 2,
+          avgErr: typeof hit.avgErr === 'number' ? hit.avgErr : 0.12,
+          sourceEngine: 'local',
           engine: 'Local Barcode (' + (hit.format || '1D') + ')',
         };
       }
@@ -626,40 +721,46 @@
     if (!shouldUseBarcodeBars()) {
       return Promise.resolve(null);
     }
-    var detector = initBarcodeDetector();
-    if (!detector) return Promise.resolve(null);
-
-    return detector
-      .detect(source)
-      .then(function (codes) {
-        if (!codes || codes.length === 0) return null;
-        for (var i = 0; i < codes.length; i++) {
-          var norm = normalizeBarcode(codes[i].rawValue || '');
-          if (norm.length >= 6) {
-            return {
-              barcode: norm,
-              format: detectFormat(norm),
-              gs1Valid: isValidGs1CheckDigit(norm),
-              engine: 'Native BarcodeDetector',
-            };
+    return initBarcodeDetector().then(function (detector) {
+      if (!detector) return null;
+      return detector
+        .detect(source)
+        .then(function (codes) {
+          if (!codes || codes.length === 0) return null;
+          for (var i = 0; i < codes.length; i++) {
+            var norm = normalizeBarcode(codes[i].rawValue || '');
+            if (norm.length >= 6) {
+              return {
+                barcode: norm,
+                format: detectFormat(norm),
+                gs1Valid: isValidGs1CheckDigit(norm),
+                votes: 3,
+                avgErr: 0.05,
+                sourceEngine: 'native',
+                engine: 'Native BarcodeDetector',
+              };
+            }
           }
-        }
-        return null;
-      })
-      .catch(function () {
-        return null;
-      });
+          return null;
+        })
+        .catch(function () {
+          return null;
+        });
+    });
   }
 
-  function detectBarcodeBarsFromCanvas(frame) {
+  /**
+   * Hardware-accelerated native BarcodeDetector first (off-main-thread on Chrome/Android/macOS),
+   * falling back seamlessly to our Pure-JS scanline decoder (Safari/Firefox/Brave/Edge cases).
+   */
+  function detectBarcodeBarsFromCanvas(frame, decodeOptions) {
     if (!shouldUseBarcodeBars() || !frame) {
       return Promise.resolve(null);
     }
-    var localHit = runLocalBarcodeDecoder(frame.ctx, frame.width, frame.height);
-    if (localHit) {
-      return Promise.resolve(localHit);
-    }
-    return runNativeBarcodeDetect(frame.canvas);
+    return runNativeBarcodeDetect(frame.canvas).then(function (nativeHit) {
+      if (nativeHit) return nativeHit;
+      return runLocalBarcodeDecoder(frame.ctx, frame.width, frame.height, decodeOptions);
+    });
   }
 
   // --- Camera Lifecycle & Scan Lock ---
@@ -762,56 +863,130 @@
     }
   }
 
-  function scheduleBarcodeLoop() {
-    if (!state.isScanning || state.scanLocked) return;
+  function evaluateConsensusAndMaybeLock(detection, confidence, rawText, candidates) {
+    if (!detection || !detection.barcode || state.scanLocked) return false;
+    if (!state.consensus) {
+      handleDetectedBarcode(detection.barcode, detection.engine, confidence, rawText, candidates);
+      return true;
+    }
+
+    var verdict = state.consensus.push({
+      barcode: detection.barcode,
+      format: detection.format,
+      gs1Valid: detection.gs1Valid,
+      isOcr: Boolean(detection.isOcr),
+      votes: detection.votes,
+      avgErr: detection.avgErr,
+      confidence: confidence,
+    });
+
+    if (verdict.shouldLock) {
+      handleDetectedBarcode(verdict.barcode, detection.engine, confidence, rawText, candidates);
+      return true;
+    }
+
+    // Visual confirming feedback while accumulating 2nd frame
+    if (verdict.required > 0 && verdict.count > 0 && state.isScanning && !state.scanLocked) {
+      setReticleState(
+        'scanning',
+        'Confirming ' + verdict.barcode + ' (' + verdict.count + '/' + verdict.required + ')',
+        'Hold steady to verify barcode digits...',
+      );
+    }
+    return false;
+  }
+
+  function scheduleBarcodeLoop(delayOverride) {
+    if (!state.isScanning || state.scanLocked || document.hidden) return;
+    var profile = getDeviceProfile();
+    var waitMs = typeof delayOverride === 'number' ? delayOverride : profile.barBaseIntervalMs;
+
     state.barcodeTimer = window.setTimeout(function () {
-      if (!state.isScanning || state.scanLocked || els.video.readyState < 2 || !shouldUseBarcodeBars()) {
+      if (!state.isScanning || state.scanLocked || document.hidden) return;
+      if (els.video.readyState < 2 || !shouldUseBarcodeBars()) {
         scheduleBarcodeLoop();
         return;
       }
 
       state.frameTick += 1;
+      var t0 = typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
+      var currentProfile = getDeviceProfile();
       var roiFrame = captureVideoRoiFrame();
-      detectBarcodeBarsFromCanvas(roiFrame)
+      var liveOpts = {
+        fastMode: currentProfile.lowEnd,
+        includeTilt: state.frameTick % 2 === 0,
+        checkVertical: state.frameTick % 3 === 0,
+        includeMeta: true,
+      };
+      var wideEvery = currentProfile.lowEnd ? 5 : 4;
+
+      detectBarcodeBarsFromCanvas(roiFrame, liveOpts)
         .then(function (hit) {
           if (hit) return hit;
-          // Every 3rd tick, scan a wider crop to catch vertical bottle/can barcodes
-          if (state.frameTick % 3 === 0) {
-            return detectBarcodeBarsFromCanvas(captureVideoWideFrame());
+          if (state.frameTick % wideEvery === 0) {
+            return detectBarcodeBarsFromCanvas(captureVideoWideFrame(), {
+              fastMode: true,
+              includeTilt: false,
+              checkVertical: true,
+              includeMeta: true,
+            });
           }
           return null;
         })
         .then(function (hit) {
           if (hit && state.isScanning && !state.scanLocked) {
-            handleDetectedBarcode(hit.barcode, hit.engine, 99, hit.barcode, [
+            var cands = [
               {
                 barcode: hit.barcode,
                 format: hit.format,
                 gs1Valid: hit.gs1Valid,
                 score: hit.gs1Valid ? 140 : 110,
               },
-            ]);
+            ];
+            evaluateConsensusAndMaybeLock(hit, 99, hit.barcode, cands);
           }
         })
         .finally(function () {
-          if (state.isScanning && !state.scanLocked) {
-            scheduleBarcodeLoop();
+          if (state.isScanning && !state.scanLocked && !document.hidden) {
+            var t1 = typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
+            var dt = t1 - t0;
+            if (dt > 70) {
+              state.slowFrameStreak += 1;
+              if (state.slowFrameStreak >= 3) {
+                state.adaptiveLowEnd = true;
+              }
+            } else if (dt < 35) {
+              state.slowFrameStreak = 0;
+            }
+            var nextDelay = Math.max(
+              currentProfile.barBaseIntervalMs,
+              Math.min(850, Math.round(dt * 1.8)),
+            );
+            scheduleBarcodeLoop(nextDelay);
           }
         });
-    }, BARCODE_LOOP_INTERVAL_MS);
+    }, waitMs);
   }
 
-  function scheduleOcrLoop() {
-    if (!state.isScanning || state.scanLocked) return;
+  function scheduleOcrLoop(delayOverride) {
+    if (!state.isScanning || state.scanLocked || document.hidden) return;
+    var profile = getDeviceProfile();
+    var waitMs = typeof delayOverride === 'number' ? delayOverride : profile.ocrIntervalMs;
+
     state.ocrTimer = window.setTimeout(function () {
-      if (
-        !state.isScanning ||
-        state.scanLocked ||
-        state.ocrBusy ||
-        els.video.readyState < 2 ||
-        !shouldUseOcr()
-      ) {
+      if (!state.isScanning || state.scanLocked || document.hidden) return;
+      if (state.ocrBusy || els.video.readyState < 2 || !shouldUseOcr()) {
         scheduleOcrLoop();
+        return;
+      }
+
+      // In Auto mode, defer heavy Tesseract WASM load until optical bar scanning has had a fair chance
+      if (
+        getEngineMode() === 'auto' &&
+        !state.ocrWorker &&
+        Date.now() - state.scanStartedAt < OCR_AUTO_WARMUP_DELAY_MS
+      ) {
+        scheduleOcrLoop(700);
         return;
       }
 
@@ -822,28 +997,40 @@
       }
 
       var digitBand = createLowerDigitBandCanvas(frame.canvas);
-      applyBarcodeContrastPreprocess(frame.ctx, frame.width, frame.height);
-
       state.ocrBusy = true;
       pulseOcrReticle();
 
-      runOcrOnCanvas(digitBand || frame.canvas, '7')
+      // Step 1: Read the lower digit strip with digit+space whitelist (PSM 7 single line)
+      runOcrOnCanvas(digitBand || frame.canvas, '7', '0123456789 ')
         .then(function (result) {
           if (!state.isScanning || state.scanLocked) return null;
           var text = result && result.data ? result.data.text : '';
           var conf = result && result.data ? result.data.confidence : null;
           var candidates = extractBarcodeCandidates(text);
+          var hasGs1Long = candidates.some(function (c) {
+            return c.gs1Valid && c.barcode.length >= 12;
+          });
 
-          if (candidates.length === 0 && digitBand) {
-            return runOcrOnCanvas(frame.canvas, '6');
+          if (hasGs1Long || candidates.length > 0) {
+            return { data: { text: text, confidence: conf }, candidates: candidates };
           }
-          return { data: { text: text, confidence: conf } };
+
+          // Step 2: Adaptive full-ROI fallback WITHOUT digit-only whitelist so words aren't turned into fake digits
+          applyAdaptiveContrastPreprocess(frame.ctx, frame.width, frame.height);
+          return runOcrOnCanvas(frame.canvas, '6', '').then(function (fullRes) {
+            var fullText = fullRes && fullRes.data ? fullRes.data.text : '';
+            var fullConf = fullRes && fullRes.data ? fullRes.data.confidence : conf;
+            return {
+              data: { text: fullText, confidence: fullConf },
+              candidates: extractBarcodeCandidates(fullText),
+            };
+          });
         })
-        .then(function (result) {
-          if (!state.isScanning || state.scanLocked || !result) return;
-          var text = result && result.data ? result.data.text : '';
-          var conf = result && result.data ? result.data.confidence : null;
-          var candidates = extractBarcodeCandidates(text);
+        .then(function (res) {
+          if (!state.isScanning || state.scanLocked || !res) return;
+          var text = res.data ? res.data.text : '';
+          var conf = res.data ? res.data.confidence : null;
+          var candidates = res.candidates || extractBarcodeCandidates(text);
           var best = candidates.length > 0 ? candidates[0] : null;
 
           updateTelemetry(
@@ -854,15 +1041,15 @@
             candidates,
           );
 
-          var highConfDigits =
-            best &&
-            (best.gs1Valid ||
-              (typeof conf === 'number' && conf >= 74 && best.barcode.length >= 12));
-
-          if (highConfDigits) {
-            handleDetectedBarcode(
-              best.barcode,
-              'Tesseract OCR (Live)',
+          if (best && best.gs1Valid && (conf === null || conf >= 52)) {
+            evaluateConsensusAndMaybeLock(
+              {
+                barcode: best.barcode,
+                format: best.format,
+                gs1Valid: best.gs1Valid,
+                isOcr: true,
+                engine: 'Tesseract OCR (Live)',
+              },
               conf,
               text,
               candidates,
@@ -878,11 +1065,11 @@
         })
         .finally(function () {
           state.ocrBusy = false;
-          if (state.isScanning && !state.scanLocked) {
+          if (state.isScanning && !state.scanLocked && !document.hidden) {
             scheduleOcrLoop();
           }
         });
-    }, OCR_LOOP_INTERVAL_MS);
+    }, waitMs);
   }
 
   function startCamera(deviceId) {
@@ -895,9 +1082,15 @@
       return;
     }
 
+    var profile = getDeviceProfile();
     state.scanLocked = false;
     state.frameTick = 0;
+    state.scanStartedAt = Date.now();
+    state.slowFrameStreak = 0;
+    if (state.consensus) state.consensus.reset();
+    revokeActiveObjectUrl();
     stopCamera();
+
     if (els.uploadPreview) {
       els.uploadPreview.removeAttribute('src');
       els.uploadPreview.classList.add('hidden');
@@ -908,8 +1101,16 @@
     var constraints = {
       audio: false,
       video: deviceId
-        ? { deviceId: { exact: deviceId }, width: { ideal: 1920 }, height: { ideal: 1080 } }
-        : { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+        ? {
+            deviceId: { exact: deviceId },
+            width: { ideal: profile.cameraMaxW },
+            height: { ideal: profile.cameraMaxH },
+          }
+        : {
+            facingMode: { ideal: 'environment' },
+            width: { ideal: profile.cameraMaxW },
+            height: { ideal: profile.cameraMaxH },
+          },
     };
 
     navigator.mediaDevices
@@ -951,24 +1152,26 @@
           'active',
         );
 
-        if (shouldUseOcr()) {
+        // Only eagerly load Tesseract when explicitly in OCR-only mode; Auto mode warms lazily if bars don't match
+        if (getEngineMode() === 'ocr') {
           ensureOcrWorker().catch(function (err) {
-            if (!shouldUseBarcodeBars()) {
-              showCameraAlert(
-                err && err.message
-                  ? err.message
-                  : 'Could not start OCR engine. Enter barcode digits manually.',
-              );
-            } else if (els.ocrEngineBadge && !state.scanLocked) {
-              els.ocrEngineBadge.textContent = 'Local Barcode Active (OCR offline)';
-            }
+            showCameraAlert(
+              err && err.message
+                ? err.message
+                : 'Could not start OCR engine. Enter barcode digits manually.',
+            );
           });
         } else if (els.ocrEngineBadge) {
-          els.ocrEngineBadge.textContent = 'Local Barcode (Instant)';
+          els.ocrEngineBadge.textContent =
+            getEngineMode() === 'barcode'
+              ? 'Local Barcode (Instant)'
+              : 'Barcode + Lazy OCR';
         }
 
-        scheduleBarcodeLoop();
-        scheduleOcrLoop();
+        scheduleBarcodeLoop(80);
+        if (shouldUseOcr()) {
+          scheduleOcrLoop(getEngineMode() === 'ocr' ? 650 : OCR_AUTO_WARMUP_DELAY_MS);
+        }
       })
       .catch(function (err) {
         stopCamera();
@@ -983,6 +1186,56 @@
       });
   }
 
+  function runSequentialStaticOcr(frame) {
+    var digitBand = createLowerDigitBandCanvas(frame.canvas);
+    applyAdaptiveContrastPreprocess(frame.ctx, frame.width, frame.height);
+
+    var combinedParts = [];
+    var bestConf = null;
+
+    function mergeRes(r) {
+      if (r && r.data) {
+        if (r.data.text) combinedParts.push(r.data.text);
+        if (typeof r.data.confidence === 'number') {
+          bestConf = bestConf === null ? r.data.confidence : Math.max(bestConf, r.data.confidence);
+        }
+      }
+    }
+
+    var p = digitBand
+      ? runOcrOnCanvas(digitBand, '7', '0123456789 ').then(mergeRes)
+      : Promise.resolve();
+
+    return p
+      .then(function () {
+        var curCandidates = extractBarcodeCandidates(combinedParts.join('\n'));
+        var hasStrong = curCandidates.some(function (c) {
+          return c.gs1Valid && c.barcode.length >= 12;
+        });
+        if (hasStrong) return null;
+        return runOcrOnCanvas(frame.canvas, '6', '').then(mergeRes);
+      })
+      .then(function () {
+        var curCandidates = extractBarcodeCandidates(combinedParts.join('\n'));
+        if (curCandidates.length > 0) {
+          return {
+            text: combinedParts.join('\n'),
+            conf: bestConf,
+            candidates: curCandidates,
+          };
+        }
+        return runOcrOnCanvas(frame.canvas, '11', '').then(function (sparseRes) {
+          mergeRes(sparseRes);
+          var finalText = combinedParts.join('\n');
+          return {
+            text: finalText,
+            conf: bestConf,
+            candidates: extractBarcodeCandidates(finalText),
+          };
+        });
+      });
+  }
+
   function captureSingleOcrFrame() {
     if (!state.isScanning || els.video.readyState < 2) return;
     var frame = captureVideoRoiFrame();
@@ -992,10 +1245,11 @@
     pulseOcrReticle();
     els.captureBtn.disabled = true;
 
-    detectBarcodeBarsFromCanvas(frame)
+    var snapOpts = { fastMode: false, includeTilt: true, checkVertical: true, includeMeta: true };
+    detectBarcodeBarsFromCanvas(frame, snapOpts)
       .then(function (barHit) {
         if (barHit) return barHit;
-        return detectBarcodeBarsFromCanvas(captureVideoWideFrame());
+        return detectBarcodeBarsFromCanvas(captureVideoWideFrame(), snapOpts);
       })
       .then(function (barHit) {
         if (barHit) {
@@ -1015,38 +1269,33 @@
           return;
         }
 
-        var digitBand = createLowerDigitBandCanvas(frame.canvas);
-        applyBarcodeContrastPreprocess(frame.ctx, frame.width, frame.height);
+        return runSequentialStaticOcr(frame).then(function (ocrOut) {
+          var candidates = ocrOut.candidates;
+          var best = candidates.length > 0 ? candidates[0] : null;
+          var confidentGs1 =
+            best &&
+            best.gs1Valid &&
+            ((best.barcode.length >= 12 && (ocrOut.conf === null || ocrOut.conf >= 55)) ||
+              (best.barcode.length === 8 && typeof ocrOut.conf === 'number' && ocrOut.conf >= 75));
 
-        return Promise.all([
-          digitBand ? runOcrOnCanvas(digitBand, '7') : Promise.resolve(null),
-          runOcrOnCanvas(frame.canvas, '6'),
-        ]).then(function (ocrResults) {
-          var combinedText = ocrResults
-            .map(function (r) {
-              return r && r.data && r.data.text ? r.data.text : '';
-            })
-            .filter(Boolean)
-            .join('\n');
-          var conf = ocrResults.reduce(function (best, r) {
-            var c = r && r.data && typeof r.data.confidence === 'number' ? r.data.confidence : null;
-            if (c === null) return best;
-            return best === null ? c : Math.max(best, c);
-          }, null);
-
-          var candidates = extractBarcodeCandidates(combinedText);
-          var chosen = candidates.length > 0 ? candidates[0].barcode : '';
-
-          if (chosen) {
+          if (confidentGs1) {
             handleDetectedBarcode(
-              chosen,
+              best.barcode,
               'Tesseract OCR (Snap)',
-              conf,
-              combinedText,
+              ocrOut.conf,
+              ocrOut.text,
               candidates,
             );
+          } else if (best) {
+            updateTelemetry('Tesseract OCR (Snap)', ocrOut.conf, ocrOut.text, best.barcode, candidates);
+            els.barcodeInput.value = best.barcode;
+            showCameraAlert(
+              'Detected unverified digits (' +
+                best.barcode +
+                '). Tap a candidate chip or verify before checking catalog.',
+            );
           } else {
-            updateTelemetry('Tesseract OCR (Snap)', conf, combinedText, '', candidates);
+            updateTelemetry('Tesseract OCR (Snap)', ocrOut.conf, ocrOut.text, '', candidates);
             showCameraAlert('No 8–14 digit barcode was detected in that frame. Move closer or adjust lighting and try again.');
           }
         });
@@ -1068,11 +1317,14 @@
     if (!file) return;
     state.scanLocked = false;
     state.lastSource = 'photo';
+    if (state.consensus) state.consensus.reset();
     stopCamera();
     showCameraAlert('');
     setStatus('Reading barcode from photo...', 'busy');
 
+    revokeActiveObjectUrl();
     var objectUrl = URL.createObjectURL(file);
+    state.activeObjectUrl = objectUrl;
     var img = new Image();
     img.onload = function () {
       if (els.standby) els.standby.classList.add('hidden');
@@ -1083,7 +1335,8 @@
       if (els.reticle) els.reticle.classList.remove('hidden');
       setReticleState('scanning', 'Decoding photo...', 'Analyzing barcode bars and digits...');
 
-      var maxDim = 2000;
+      var profile = getDeviceProfile();
+      var maxDim = profile.photoMaxDim;
       var srcW = img.naturalWidth || img.width || 640;
       var srcH = img.naturalHeight || img.height || 360;
       var scale = Math.min(2, maxDim / Math.max(srcW, srcH));
@@ -1099,14 +1352,16 @@
         els.fullCanvas,
         dw,
         dh,
-        28,
+        24,
       );
 
+      var photoOpts = { fastMode: false, includeTilt: true, checkVertical: true, includeMeta: true };
+
       // Step 1: Full image bar decoding; if missed on a wide phone photo, retry zoomed center crop
-      detectBarcodeBarsFromCanvas(frame)
+      detectBarcodeBarsFromCanvas(frame, photoOpts)
         .then(function (barHit) {
           if (barHit) return barHit;
-          if (srcW >= 800 && srcH >= 600) {
+          if (srcW >= 720 && srcH >= 520) {
             var cropW = Math.floor(srcW * 0.62);
             var cropH = Math.floor(srcH * 0.56);
             var cropX = Math.floor((srcW - cropW) * 0.5);
@@ -1121,9 +1376,9 @@
               els.roiCanvas,
               Math.round(cropW * zScale),
               Math.round(cropH * zScale),
-              28,
+              24,
             );
-            return detectBarcodeBarsFromCanvas(zoomFrame);
+            return detectBarcodeBarsFromCanvas(zoomFrame, photoOpts);
           }
           return null;
         })
@@ -1166,59 +1421,51 @@
             return;
           }
 
-          // Step 2: OCR fallback (white-backed image + lower digit band & full frame)
+          // Step 2: Serialized OCR fallback (digit strip -> adaptive full frame -> sparse)
           setStatus('Running OCR fallback on photo...', 'busy');
-          var digitBand = createLowerDigitBandCanvas(frame.canvas);
-          applyBarcodeContrastPreprocess(frame.ctx, frame.width, frame.height);
+          return runSequentialStaticOcr(frame).then(function (ocrOut) {
+            var candidates = ocrOut.candidates;
+            var best = candidates.length > 0 ? candidates[0] : null;
+            updateTelemetry(
+              'Tesseract OCR (Photo)',
+              ocrOut.conf,
+              ocrOut.text,
+              best ? best.barcode : '',
+              candidates,
+            );
 
-          return Promise.all([
-            runOcrOnCanvas(frame.canvas, '6'),
-            digitBand ? runOcrOnCanvas(digitBand, '7') : Promise.resolve(null),
-          ]).then(function (results) {
-            var combinedText = results
-              .map(function (r) {
-                return r && r.data && r.data.text ? r.data.text : '';
-              })
-              .filter(Boolean)
-              .join('\n');
-            var conf = results.reduce(function (best, r) {
-              var c = r && r.data && typeof r.data.confidence === 'number' ? r.data.confidence : null;
-              if (c === null) return best;
-              return best === null ? c : Math.max(best, c);
-            }, null);
+            var confidentGs1 =
+              best &&
+              best.gs1Valid &&
+              ((best.barcode.length >= 12 && (ocrOut.conf === null || ocrOut.conf >= 55)) ||
+                (best.barcode.length === 8 && typeof ocrOut.conf === 'number' && ocrOut.conf >= 75));
 
-            var candidates = extractBarcodeCandidates(combinedText);
-            if (candidates.length === 0) {
-              return runOcrOnCanvas(frame.canvas, '11').then(function (sparseRes) {
-                var sparseText = sparseRes && sparseRes.data ? sparseRes.data.text : '';
-                var sparseConf = sparseRes && sparseRes.data ? sparseRes.data.confidence : conf;
-                var sparseCandidates = extractBarcodeCandidates(sparseText);
-                var chosenSparse = sparseCandidates.length > 0 ? sparseCandidates[0].barcode : '';
-                updateTelemetry('Tesseract OCR (Photo)', sparseConf, sparseText, chosenSparse, sparseCandidates);
-                return chosenSparse;
-              });
-            }
-
-            var chosen = candidates[0].barcode;
-            updateTelemetry('Tesseract OCR (Photo)', conf, combinedText, chosen, candidates);
-            return chosen;
-          }).then(function (chosen) {
-            if (chosen) {
+            if (confidentGs1) {
               state.scanLocked = true;
-              setStatus('Barcode locked: ' + chosen, 'locked');
+              setStatus('Barcode locked: ' + best.barcode, 'locked');
               setReticleState(
                 'locked',
-                'Locked: ' + chosen,
+                'Locked: ' + best.barcode,
                 'Photo scan held. Inspect the result or scan another barcode.',
               );
               setPrimaryScanButtonMode('locked');
-              els.barcodeInput.value = chosen;
+              els.barcodeInput.value = best.barcode;
               triggerHapticFeedback();
-              lookupBarcode(chosen, {
+              lookupBarcode(best.barcode, {
                 force: true,
                 source: 'photo',
                 engineLabel: 'Tesseract OCR (Photo)',
               });
+            } else if (best) {
+              setStatus('Verify detected digits', 'busy');
+              if (els.reticle) els.reticle.classList.add('hidden');
+              setReticleState('idle');
+              els.barcodeInput.value = best.barcode;
+              showCameraAlert(
+                'Barcode bars were not readable and OCR digits (' +
+                  best.barcode +
+                  ') could not be GS1-verified. Tap a detected candidate chip below or edit the code and click "Check code".',
+              );
             } else {
               setStatus('No barcode digits found in photo', 'error');
               if (els.reticle) els.reticle.classList.add('hidden');
@@ -1234,12 +1481,11 @@
           showCameraAlert(err && err.message ? err.message : 'Failed to process uploaded photo.');
         })
         .finally(function () {
-          URL.revokeObjectURL(objectUrl);
           if (els.fileInput) els.fileInput.value = '';
         });
     };
     img.onerror = function () {
-      URL.revokeObjectURL(objectUrl);
+      revokeActiveObjectUrl();
       if (els.fileInput) els.fileInput.value = '';
       setStatus('Invalid image file', 'error');
       showCameraAlert('Could not read the selected image file.');
@@ -1257,6 +1503,7 @@
     state.lastSource = 'camera';
 
     if (snapshotUrl && els.uploadPreview) {
+      revokeActiveObjectUrl();
       els.uploadPreview.src = snapshotUrl;
       els.uploadPreview.classList.remove('hidden');
     }
@@ -1353,6 +1600,7 @@
     state.lastLookupCode = '';
     state.lastLookupAt = 0;
     state.currentEngineLabel = '';
+    if (state.consensus) state.consensus.reset();
 
     if (state.redirectTimer) {
       window.clearTimeout(state.redirectTimer);
@@ -1365,6 +1613,7 @@
 
     syncUrlBarcode('');
     showCameraAlert('');
+    revokeActiveObjectUrl();
 
     if (els.barcodeInput) els.barcodeInput.value = '';
     if (els.uploadPreview) {
@@ -1589,7 +1838,6 @@
 
       els.resultContent.appendChild(buildResultFooterControls());
     } else {
-      // Formal, structured "No product matched" notice
       var missHeader = document.createElement('div');
       missHeader.className = 'flex items-start justify-between gap-3';
 
@@ -1824,10 +2072,17 @@
 
   if (els.engineMode) {
     els.engineMode.addEventListener('change', function () {
+      if (state.consensus) state.consensus.reset();
       if (state.isScanning && !state.scanLocked) {
         setReticleState('scanning', activeScanHudLabel());
-        if (shouldUseOcr()) {
+        if (getEngineMode() === 'ocr') {
           ensureOcrWorker().catch(function () {});
+          if (!state.ocrTimer) scheduleOcrLoop(200);
+        } else if (shouldUseOcr() && !state.ocrTimer) {
+          scheduleOcrLoop();
+        }
+        if (shouldUseBarcodeBars() && !state.barcodeTimer) {
+          scheduleBarcodeLoop(80);
         }
       }
     });
@@ -1866,7 +2121,6 @@
     });
   }
 
-  // Drag & drop image onto the viewfinder chamber
   if (els.chamber) {
     els.chamber.addEventListener('dragover', function (event) {
       event.preventDefault();
@@ -1885,7 +2139,6 @@
     });
   }
 
-  // Clipboard image paste support
   document.addEventListener('paste', function (event) {
     var clipboardData = event.clipboardData;
     if (!clipboardData || !clipboardData.items) return;
@@ -1935,7 +2188,30 @@
     });
   }
 
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) {
+      if (state.isScanning && !state.scanLocked) {
+        state.pausedByVisibility = true;
+        if (state.ocrTimer) {
+          window.clearTimeout(state.ocrTimer);
+          state.ocrTimer = null;
+        }
+        if (state.barcodeTimer) {
+          window.clearTimeout(state.barcodeTimer);
+          state.barcodeTimer = null;
+        }
+      }
+    } else if (state.pausedByVisibility && state.isScanning && !state.scanLocked) {
+      state.pausedByVisibility = false;
+      scheduleBarcodeLoop(80);
+      if (shouldUseOcr()) {
+        scheduleOcrLoop();
+      }
+    }
+  });
+
   window.addEventListener('beforeunload', function () {
+    revokeActiveObjectUrl();
     if (state.stream) {
       state.stream.getTracks().forEach(function (track) {
         try {
