@@ -16,28 +16,28 @@
       {{#if (eq user.role 'consumer')}}
         <a
           href="/community/posts/new{{#if selectedProduct}}?productId={{selectedProduct.id}}{{/if}}"
-          class="min-h-[44px] inline-flex items-center justify-center px-4 py-2.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition-colors"
+          class="tl-btn tl-btn-primary"
         >
           Create post
         </a>
       {{else if (eq user.role 'inspector')}}
         <a
           href="/community/expert-queue"
-          class="min-h-[44px] inline-flex items-center justify-center px-4 py-2.5 rounded-lg bg-amber-700 hover:bg-amber-800 text-white text-xs font-bold transition-colors"
+          class="tl-btn bg-amber-700 hover:bg-amber-800 border-amber-700 dark:border-amber-600 text-white"
         >
           Open unanswered queue
         </a>
       {{else if (eq user.role 'admin')}}
         <a
           href="/community/content-flags"
-          class="min-h-[44px] inline-flex items-center justify-center px-4 py-2.5 rounded-lg bg-slate-900 dark:bg-slate-100 hover:bg-slate-800 dark:hover:bg-white text-white dark:text-slate-950 text-xs font-bold transition-colors"
+          class="tl-btn tl-btn-dark"
         >
           Review flagged content
         </a>
       {{else unless user}}
         <a
           href="/auth/login"
-          class="min-h-[44px] inline-flex items-center justify-center px-4 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold transition-colors"
+          class="tl-btn tl-btn-secondary"
         >
           Sign in to post
         </a>
@@ -57,21 +57,21 @@
           <nav aria-label="Post type filter" class="flex flex-wrap items-center gap-1.5">
             <a
               href="/community/feed?sort={{sort}}{{#if query}}&amp;q={{urlEncode query}}{{/if}}{{#if selectedProduct}}&amp;productId={{selectedProduct.id}}{{/if}}"
-              class="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold border transition-colors {{#if (eq filter 'all')}}bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-950 border-slate-900 dark:border-slate-100{{else}}bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800{{/if}}"
+              class="tl-btn tl-btn-sm {{#if (eq filter 'all')}}tl-btn-dark{{else}}tl-btn-secondary{{/if}}"
             >
               <span>All</span>
               <span class="font-mono text-[11px] opacity-80">{{counts.all}}</span>
             </a>
             <a
               href="/community/feed?type=experiences&amp;sort={{sort}}{{#if query}}&amp;q={{urlEncode query}}{{/if}}{{#if selectedProduct}}&amp;productId={{selectedProduct.id}}{{/if}}"
-              class="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold border transition-colors {{#if (eq filter 'experiences')}}bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-950 border-slate-900 dark:border-slate-100{{else}}bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800{{/if}}"
+              class="tl-btn tl-btn-sm {{#if (eq filter 'experiences')}}tl-btn-dark{{else}}tl-btn-secondary{{/if}}"
             >
               <span>Experiences</span>
               <span class="font-mono text-[11px] opacity-80">{{counts.experiences}}</span>
             </a>
             <a
               href="/community/feed?type=questions&amp;sort={{sort}}{{#if query}}&amp;q={{urlEncode query}}{{/if}}{{#if selectedProduct}}&amp;productId={{selectedProduct.id}}{{/if}}"
-              class="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold border transition-colors {{#if (eq filter 'questions')}}bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-950 border-slate-900 dark:border-slate-100{{else}}bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800{{/if}}"
+              class="tl-btn tl-btn-sm {{#if (eq filter 'questions')}}tl-btn-dark{{else}}tl-btn-secondary{{/if}}"
             >
               <span>Questions</span>
               <span class="font-mono text-[11px] opacity-80">{{counts.questions}}</span>
@@ -79,22 +79,22 @@
           </nav>
 
           <!-- Sort Selector (New / Top / Unanswered) -->
-          <nav aria-label="Sort posts" class="flex flex-wrap items-center gap-1.5 text-xs">
+          <nav aria-label="Sort posts" class="flex flex-wrap items-center gap-1.5">
             <a
               href="/community/feed?type={{filter}}&amp;sort=recent{{#if query}}&amp;q={{urlEncode query}}{{/if}}{{#if selectedTag}}&amp;tag={{urlEncode selectedTag}}{{/if}}{{#if selectedProduct}}&amp;productId={{selectedProduct.id}}{{/if}}"
-              class="min-h-[44px] inline-flex items-center px-3 py-2 rounded-lg font-semibold transition-colors {{#if (eq sort 'recent')}}bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800{{else}}text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800{{/if}}"
+              class="tl-btn tl-btn-sm {{#if (eq sort 'recent')}}tl-btn-emerald-soft{{else}}tl-btn-subtle{{/if}}"
             >
               New
             </a>
             <a
               href="/community/feed?type={{filter}}&amp;sort=top{{#if query}}&amp;q={{urlEncode query}}{{/if}}{{#if selectedTag}}&amp;tag={{urlEncode selectedTag}}{{/if}}{{#if selectedProduct}}&amp;productId={{selectedProduct.id}}{{/if}}"
-              class="min-h-[44px] inline-flex items-center px-3 py-2 rounded-lg font-semibold transition-colors {{#if (eq sort 'top')}}bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800{{else}}text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800{{/if}}"
+              class="tl-btn tl-btn-sm {{#if (eq sort 'top')}}tl-btn-emerald-soft{{else}}tl-btn-subtle{{/if}}"
             >
               Top
             </a>
             <a
               href="/community/feed?type={{filter}}&amp;sort=unanswered{{#if query}}&amp;q={{urlEncode query}}{{/if}}{{#if selectedTag}}&amp;tag={{urlEncode selectedTag}}{{/if}}{{#if selectedProduct}}&amp;productId={{selectedProduct.id}}{{/if}}"
-              class="min-h-[44px] inline-flex items-center px-3 py-2 rounded-lg font-semibold transition-colors {{#if (eq sort 'unanswered')}}bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800{{else}}text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800{{/if}}"
+              class="tl-btn tl-btn-sm {{#if (eq sort 'unanswered')}}tl-btn-amber-soft{{else}}tl-btn-subtle{{/if}}"
             >
               Unanswered
             </a>
@@ -117,14 +117,14 @@
           >
           <button
             type="submit"
-            class="min-h-[44px] px-4 py-2 rounded-lg bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 dark:hover:bg-slate-700 text-white text-xs font-bold transition-colors shrink-0"
+            class="tl-btn tl-btn-dark shrink-0"
           >
             Search
           </button>
           {{#if (or query (or selectedTag selectedProduct))}}
             <a
               href="/community/feed{{#if (ne filter 'all')}}?type={{filter}}{{/if}}"
-              class="min-h-[44px] inline-flex items-center justify-center px-3 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white underline shrink-0"
+              class="tl-btn tl-btn-secondary shrink-0"
             >
               Reset
             </a>
@@ -253,10 +253,10 @@
                 {{/if}}
 
                 <!-- Reddit-style Bottom Action Strip -->
-                <div class="pt-1.5 flex flex-wrap items-center gap-2 text-xs">
+                <div class="pt-1.5 flex flex-wrap items-center gap-2">
                   <a
                     href="/community/posts/{{id}}"
-                    class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 font-bold transition-colors"
+                    class="tl-btn tl-btn-sm tl-btn-subtle"
                   >
                     <svg class="w-4 h-4 text-slate-500 dark:text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
                     <span class="font-mono font-tabular">{{commentCount}}</span>
@@ -265,7 +265,7 @@
                   {{#if product}}
                     <a
                       href="/community/feed?productId={{product.id}}"
-                      class="min-h-[44px] inline-flex items-center px-3 py-1.5 rounded-lg text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold transition-colors"
+                      class="tl-btn tl-btn-sm tl-btn-secondary"
                     >
                       Filter by this food
                     </a>
@@ -293,7 +293,7 @@
             {{#if (or query (or selectedTag selectedProduct))}}
               <a
                 href="/community/feed"
-                class="min-h-[44px] inline-flex items-center px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-200"
+                class="tl-btn tl-btn-secondary"
               >
                 Reset filters
               </a>
@@ -301,7 +301,7 @@
             {{#if (eq user.role 'consumer')}}
               <a
                 href="/community/posts/new"
-                class="min-h-[44px] inline-flex items-center px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold"
+                class="tl-btn tl-btn-primary"
               >
                 Create the first post
               </a>
@@ -356,15 +356,15 @@
         <h2 class="font-display text-sm font-bold text-slate-950 dark:text-white">
           Official tools
         </h2>
-        <div class="flex flex-col gap-2 text-xs font-semibold">
-          <a href="/catalog" class="min-h-[44px] flex items-center px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:border-emerald-600 transition-colors">
+        <div class="flex flex-col gap-2">
+          <a href="/catalog" class="tl-btn tl-btn-secondary justify-start w-full">
             Browse food catalog
           </a>
-          <a href="/safety/documents" class="min-h-[44px] flex items-center px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:border-emerald-600 transition-colors">
+          <a href="/safety/documents" class="tl-btn tl-btn-secondary justify-start w-full">
             Inspect safety certificates
           </a>
           {{#if (eq user.role 'consumer')}}
-            <a href="/community/reports/mine" class="min-h-[44px] flex items-center px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:border-rose-600 transition-colors">
+            <a href="/community/reports/mine" class="tl-btn tl-btn-secondary justify-start w-full">
               Track private safety complaints
             </a>
           {{/if}}

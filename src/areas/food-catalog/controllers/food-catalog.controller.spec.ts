@@ -379,6 +379,9 @@ describe('FoodCatalogController (Unit Tests)', () => {
           name: 'Updated Oat Milk',
           barcode: '999',
           nutrition_energy: '75',
+          extraNutritionName: ['Vitamin D'],
+          extraNutritionAmount: ['1.8'],
+          extraNutritionUnit: ['mcg'],
           rawIngredients: 'Water, Whole Oats, Sea Salt',
         },
       } as any;
@@ -394,9 +397,26 @@ describe('FoodCatalogController (Unit Tests)', () => {
           error: expect.stringContaining('already assigned'),
           rawIngredients: 'Water, Whole Oats, Sea Salt',
           nutritionMap: expect.objectContaining({ Energy: '75' }),
+          extraNutritionRows: [{ nutrient: 'Vitamin D', amountPer100g: '1.8', unit: 'mcg' }],
           product: expect.objectContaining({ id: 1, name: 'Updated Oat Milk', barcode: '999' }),
         }),
       );
+    });
+
+    it('getEditForm extracts non-core nutritionFacts into extraNutritionRows', async () => {
+      (catalogService.findById as jest.Mock).mockResolvedValue({
+        ...mockProduct,
+        nutritionFacts: [
+          ...mockProduct.nutritionFacts,
+          { nutrient: 'Calcium', amountPer100g: 120, amountPerServing: 240, unit: 'mg' },
+        ],
+      } as any);
+      const mockReq = { session: { user: { id: 10, role: 'manufacturer' } } } as any;
+
+      const result = await controller.getEditForm(1, mockReq);
+      expect(result.extraNutritionRows).toEqual([
+        { nutrient: 'Calcium', amountPer100g: 120, unit: 'mg' },
+      ]);
     });
   });
 

@@ -10,14 +10,14 @@
       <div class="flex flex-wrap items-center gap-2 shrink-0 self-start">
         <a
           href="/catalog/scan"
-          class="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-xs font-bold text-white transition-colors shadow-sm"
+          class="tl-btn tl-btn-primary"
         >
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7V5a2 2 0 012-2h2m10 0h2a2 2 0 012 2v2m0 10v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 9v6m3-6v6m3-6v6m3-6v6"/></svg>
           <span>Scan barcode</span>
         </a>
         <a
           href="/catalog/compare{{#if selectedCategory}}?category={{urlEncode selectedCategory}}{{/if}}"
-          class="min-h-[44px] inline-flex items-center justify-center px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:border-emerald-600 dark:hover:border-emerald-500 text-xs font-bold text-slate-800 dark:text-slate-100 transition-colors"
+          class="tl-btn tl-btn-secondary"
         >
           Compare foods
         </a>
@@ -37,13 +37,13 @@
             class="w-full min-h-[44px] pl-4 pr-14 py-2.5 border border-slate-300 dark:border-slate-700 rounded-xl text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-ff-forest dark:focus:ring-emerald-500 focus:border-transparent font-medium"
           />
           {{#if query}}
-            <a href="/catalog{{#if selectedCategory}}?category={{urlEncode selectedCategory}}{{/if}}{{#if selectedTag}}{{#if selectedCategory}}&{{else}}?{{/if}}tag={{urlEncode selectedTag}}{{/if}}{{#if minScore}}{{#if (or selectedCategory selectedTag)}}&{{else}}?{{/if}}minScore={{minScore}}{{/if}}" class="absolute right-3.5 top-3 text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 font-bold">Clear</a>
+            <a href="/catalog{{#if selectedCategory}}?category={{urlEncode selectedCategory}}{{/if}}{{#if selectedTag}}{{#if selectedCategory}}&{{else}}?{{/if}}tag={{urlEncode selectedTag}}{{/if}}{{#if minScore}}{{#if (or selectedCategory selectedTag)}}&{{else}}?{{/if}}minScore={{minScore}}{{/if}}" class="tl-btn tl-btn-xs tl-btn-subtle absolute right-1.5 top-1/2 -translate-y-1/2">Clear</a>
           {{/if}}
         </div>
 
         <button
           type="submit"
-          class="w-full sm:w-auto px-6 py-2.5 min-h-[44px] bg-ff-forest hover:bg-emerald-900 dark:bg-emerald-700 dark:hover:bg-emerald-600 text-white font-bold text-sm rounded-xl transition-colors whitespace-nowrap shadow-sm flex items-center justify-center gap-2 shrink-0"
+          class="tl-btn tl-btn-forest tl-btn-lg w-full sm:w-auto px-6 shrink-0"
         >
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
           <span>Search Foods</span>
@@ -124,11 +124,11 @@
       {{#if (eq currentSort 'score_asc')}} &middot; sorted by <span class="font-semibold text-slate-800 dark:text-slate-200">Lowest score</span>{{/if}}
       {{#if (eq currentSort 'name_asc')}} &middot; sorted by <span class="font-semibold text-slate-800 dark:text-slate-200">Name (A&ndash;Z)</span>{{/if}}
       {{#if (or query selectedCategory selectedTag minScore currentSort selectedSafety)}}
-        &middot; <a href="/catalog" class="text-emerald-700 dark:text-emerald-400 hover:underline font-semibold ml-1">Reset all filters</a>
+        <a href="/catalog" class="tl-btn tl-btn-xs tl-btn-subtle ml-1.5">Reset all filters</a>
       {{/if}}
     </div>
     {{#if (or (eq user.role "manufacturer") (eq user.role "admin"))}}
-      <a href="/catalog/manage/create" class="font-bold text-emerald-700 dark:text-emerald-400 hover:underline inline-flex items-center gap-1 self-start sm:self-auto min-h-[36px]">
+      <a href="/catalog/manage/create" class="tl-btn tl-btn-sm tl-btn-emerald-soft self-start sm:self-auto">
         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
         <span>Register New Food Product</span>
       </a>

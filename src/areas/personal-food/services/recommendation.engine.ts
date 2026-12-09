@@ -22,9 +22,11 @@ export interface RecommendedAlternative {
 export interface RecommendationEvaluationSummary {
   targetProduct: FoodProduct;
   sameCategoryOnly: string;
+  targetSubGroupLabel: string | null;
   alternatives: RecommendedAlternative[];
   totalConsideredInCategory: number;
   rejectedCrossCategoryCount: number;
+  filteredOutIncompatibleTypeCount: number;
   filteredOutConflictCount: number;
   lowerOrEqualScoreSkippedCount: number;
 }
@@ -48,9 +50,11 @@ export class RecommendationEngine {
     const requireHigherScore = options.requireHigherScore !== false;
     const targetScore = Number(targetProduct.qualityScore) || 0;
     const targetCategory = (targetProduct.category || '').trim();
+    const targetSubCategory = (targetProduct.subCategory || '').trim();
 
     let totalConsideredInCategory = 0;
     let rejectedCrossCategoryCount = 0;
+    let filteredOutIncompatibleTypeCount = 0;
     let filteredOutConflictCount = 0;
     let lowerOrEqualScoreSkippedCount = 0;
 
@@ -70,6 +74,20 @@ export class RecommendationEngine {
       }
 
       if (candidate.status !== 'active') {
+        continue;
+      }
+
+      const candidateSubCategory = (candidate.subCategory || '').trim();
+      if (targetSubCategory) {
+        if (
+          !candidateSubCategory ||
+          candidateSubCategory.toLowerCase() !== targetSubCategory.toLowerCase()
+        ) {
+          filteredOutIncompatibleTypeCount++;
+          continue;
+        }
+      } else if (candidateSubCategory) {
+        filteredOutIncompatibleTypeCount++;
         continue;
       }
 
@@ -102,6 +120,8 @@ export class RecommendationEngine {
         .filter((c) => c.category === 'nutrition')
         .map((c) => c.description);
 
+      const matchedSubGroupLabel = targetSubCategory || null;
+
       const rankingReasons = this.buildRankingReasons(
         targetProduct,
         candidate,
@@ -109,6 +129,7 @@ export class RecommendationEngine {
         profile,
         conflict.profileConfigured,
         compatibility,
+        matchedSubGroupLabel,
       );
 
       // Rank priority: cleaner verdict first, then higher quality score
@@ -144,9 +165,11 @@ export class RecommendationEngine {
     return {
       targetProduct,
       sameCategoryOnly: targetCategory,
+      targetSubGroupLabel: targetSubCategory || null,
       alternatives: scoredCandidates.map((entry) => entry.item),
       totalConsideredInCategory,
       rejectedCrossCategoryCount,
+      filteredOutIncompatibleTypeCount,
       filteredOutConflictCount,
       lowerOrEqualScoreSkippedCount,
     };
@@ -159,6 +182,7 @@ export class RecommendationEngine {
     profile: PreferenceProfile | null,
     profileConfigured: boolean,
     compatibility: CompatibilityReport,
+    matchedSubGroupLabel: string | null = null,
   ): string[] {
     const reasons: string[] = [];
 
@@ -179,6 +203,8 @@ export class RecommendationEngine {
       if (profile.dietaryPreferences && profile.dietaryPreferences.length > 0) {
         reasons.push(`Matches ${profile.dietaryPreferences.join(', ')} rules`);
       }
+    } else if (matchedSubGroupLabel) {
+      reasons.push(`Same food group (${matchedSubGroupLabel} in ${candidate.category})`);
     } else {
       reasons.push(`Same category (${candidate.category}) verified active alternative`);
     }

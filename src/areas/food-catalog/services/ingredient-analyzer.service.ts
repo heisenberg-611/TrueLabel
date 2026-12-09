@@ -443,6 +443,8 @@ export class IngredientAnalyzerService {
 
   /**
    * Build standardized Nutrition Facts array from HTML form submission body.
+   * Supports both the 8 mandatory statutory fields and any optional
+   * custom/micronutrient rows submitted via extraNutritionName/Amount/Unit.
    */
   buildNutritionFactsFromForm(body: Record<string, any>) {
     const servingSize = Number(body?.servingSize) || 100;
@@ -458,7 +460,7 @@ export class IngredientAnalyzerService {
       { key: 'nutrition_salt', name: 'Salt', unit: 'g' },
     ];
 
-    return specs.map((spec) => {
+    const coreFacts = specs.map((spec) => {
       const rawVal = body?.[spec.key];
       const amountPer100g =
         rawVal !== undefined && rawVal !== '' ? Number(rawVal) : 0;
@@ -471,6 +473,76 @@ export class IngredientAnalyzerService {
         unit: spec.unit,
       };
     });
+
+    const coreKeySet = new Set([
+      'energy',
+      'fat',
+      'total fat',
+      'saturated fat',
+      'carbohydrates',
+      'sugars',
+      'sugar',
+      'fiber',
+      'dietary fiber',
+      'protein',
+      'salt',
+    ]);
+    const allowedUnits = new Set(['g', 'mg', 'mcg', 'IU', 'kcal', 'kJ', '%']);
+    const toArray = (val: any): any[] =>
+      Array.isArray(val) ? val : val !== undefined && val !== null ? [val] : [];
+
+    const extraNames = toArray(
+      body?.extraNutritionName ?? body?.['extraNutritionName[]'],
+    );
+    const extraAmounts = toArray(
+      body?.extraNutritionAmount ?? body?.['extraNutritionAmount[]'],
+    );
+    const extraUnits = toArray(
+      body?.extraNutritionUnit ?? body?.['extraNutritionUnit[]'],
+    );
+
+    const seenExtraNames = new Set<string>();
+    const extraFacts: Array<{
+      nutrient: string;
+      amountPer100g: number;
+      amountPerServing: number;
+      unit: string;
+    }> = [];
+
+    for (let i = 0; i < extraNames.length; i++) {
+      const cleanedName = String(extraNames[i] ?? '')
+        .trim()
+        .replace(/\s+/g, ' ')
+        .slice(0, 50);
+      const normalizedKey = cleanedName.toLowerCase();
+      if (!cleanedName || coreKeySet.has(normalizedKey) || seenExtraNames.has(normalizedKey)) {
+        continue;
+      }
+
+      const rawAmount = extraAmounts[i];
+      if (rawAmount === undefined || rawAmount === null || String(rawAmount).trim() === '') {
+        continue;
+      }
+      const parsedAmount = Number(rawAmount);
+      if (!Number.isFinite(parsedAmount) || parsedAmount < 0) {
+        continue;
+      }
+
+      const rawUnit = String(extraUnits[i] ?? 'mg').trim();
+      const unit = allowedUnits.has(rawUnit) ? rawUnit : 'mg';
+      const amountPerServing =
+        Math.round(((parsedAmount * servingSize) / 100) * 100) / 100;
+
+      seenExtraNames.add(normalizedKey);
+      extraFacts.push({
+        nutrient: cleanedName,
+        amountPer100g: parsedAmount,
+        amountPerServing,
+        unit,
+      });
+    }
+
+    return [...coreFacts, ...extraFacts];
   }
 
   private filterApplicableRules(
@@ -567,9 +639,56 @@ export class IngredientAnalyzerService {
       }
     }
 
-    const escaped = termLower.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const boundaryRegex = new RegExp(`(?:^|[^a-z0-9])${escaped}(?:[^a-z0-9]|$)`, 'i');
+    const boundaryRegex = this.buildInflectionSafeRegex(termLower);
     return boundaryRegex.test(ingredientLower);
+  }
+
+  /**
+   * Builds a word-boundary regex for a rule keyword that safely handles standard
+   * English singular/plural inflections on the trailing alphabetic word (e.g.
+   * "potato" <-> "potatoes", "tomatoes" <-> "tomato", "cherry" <-> "cherries",
+   * "almond" <-> "almonds") without allowing substring false positives like "nut" -> "nutmeg".
+   */
+  private buildInflectionSafeRegex(termLower: string): RegExp {
+    const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const isAdditiveTerm = /^(?:e|ins|ci)\s*\d+[a-z]*$/i.test(termLower);
+    const trailingWordMatch = !isAdditiveTerm
+      ? /^(.*?)([a-z]{3,})$/i.exec(termLower)
+      : null;
+
+    if (!trailingWordMatch || /\d$/.test(trailingWordMatch[1])) {
+      const escaped = escapeRegex(termLower);
+      return new RegExp(`(?:^|[^a-z0-9])${escaped}(?:[^a-z0-9]|$)`, 'i');
+    }
+
+    const prefix = trailingWordMatch[1];
+    const word = trailingWordMatch[2].toLowerCase();
+    let wordPattern: string;
+
+    if (word.length >= 5 && word.endsWith('oes')) {
+      wordPattern = `${escapeRegex(word.slice(0, -2))}(?:e?s)?`;
+    } else if (word.endsWith('o')) {
+      wordPattern = `${escapeRegex(word)}(?:e?s)?`;
+    } else if (word.length >= 5 && /[^aeiou]ies$/.test(word)) {
+      wordPattern = `${escapeRegex(word.slice(0, -3))}(?:y|ies)`;
+    } else if (word.length >= 4 && /[^aeiou]y$/.test(word)) {
+      wordPattern = `${escapeRegex(word.slice(0, -1))}(?:y|ies)`;
+    } else if (word.length >= 5 && /(?:[^s]ses|xes|zes|ches|shes)$/.test(word)) {
+      wordPattern = `${escapeRegex(word.slice(0, -2))}(?:es|s)?`;
+    } else if (/(?:ch|sh|x|z)$/.test(word)) {
+      wordPattern = `${escapeRegex(word)}(?:es)?`;
+    } else if (
+      word.length >= 4 &&
+      word.endsWith('s') &&
+      !(word.endsWith('ss') || word.endsWith('us') || word.endsWith('is'))
+    ) {
+      wordPattern = `${escapeRegex(word.slice(0, -1))}s?`;
+    } else {
+      wordPattern = `${escapeRegex(word)}s?`;
+    }
+
+    const patternBody = escapeRegex(prefix) + wordPattern;
+    return new RegExp(`(?:^|[^a-z0-9])${patternBody}(?:[^a-z0-9]|$)`, 'i');
   }
 
   private ruleTypeWeight(ruleType: string): number {

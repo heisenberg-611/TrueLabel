@@ -19,6 +19,7 @@ export interface SeedProductDefinition {
   name: string;
   brand: string;
   category: string;
+  subCategory?: string;
   barcode: string;
   description: string;
   servingSize: number;

@@ -1,24 +1,10 @@
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
 
-  {{#if success}}
-    <div class="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-xs font-semibold text-emerald-900 dark:text-emerald-200 flex items-center gap-2 shadow-sm">
-      <svg class="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-      <span>{{success}}</span>
-    </div>
-  {{/if}}
-
-  {{#if error}}
-    <div class="p-4 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-xs font-semibold text-rose-900 dark:text-rose-200 flex items-center gap-2 shadow-sm">
-      <svg class="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-      <span>{{error}}</span>
-    </div>
-  {{/if}}
-
   <!-- Regulatory Registry Header -->
   <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-7 flex flex-col lg:flex-row lg:items-center justify-between gap-5 shadow-sm">
     <div class="space-y-1.5">
       <div class="flex flex-wrap items-center gap-2">
-        <a href="/dashboard/admin" class="inline-flex items-center min-h-[36px] text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors">
+        <a href="/dashboard/admin" class="tl-btn tl-btn-xs tl-btn-secondary">
           &larr; Admin console
         </a>
         <span class="text-slate-300 dark:text-slate-700">/</span>
@@ -36,7 +22,7 @@
       <button
         type="button"
         onclick="openAddRuleModal()"
-        class="min-h-[44px] px-4 py-2.5 bg-slate-900 hover:bg-slate-800 dark:bg-emerald-700 dark:hover:bg-emerald-600 text-white rounded-lg text-xs font-semibold transition-colors shadow-sm inline-flex items-center gap-1.5"
+        class="tl-btn tl-btn-primary"
       >
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
         Add food rule
@@ -44,7 +30,7 @@
 
       <a
         href="/admin/scoring"
-        class="min-h-[44px] inline-flex items-center px-4 py-2.5 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-900 dark:text-emerald-200 rounded-lg text-xs font-semibold transition-colors shadow-sm"
+        class="tl-btn tl-btn-emerald-soft"
       >
         Scoring weights
       </a>
@@ -53,7 +39,7 @@
         <input type="hidden" name="_csrf" value="{{csrfToken}}">
         <button
           type="submit"
-          class="min-h-[44px] px-4 py-2.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 rounded-lg text-xs font-semibold transition-colors shadow-sm"
+          class="tl-btn tl-btn-secondary"
         >
           Recalculate catalog
         </button>
@@ -147,7 +133,7 @@
 
         <button
           type="submit"
-          class="min-h-[44px] px-4 py-2 bg-slate-900 dark:bg-slate-100 dark:text-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold transition-colors"
+          class="tl-btn tl-btn-dark"
         >
           Filter rules
         </button>
@@ -155,7 +141,7 @@
         {{#if (or query (ne currentFilter.status 'all') (ne currentFilter.type 'all') (ne selectedHazard 'all') (ne selectedScope 'all'))}}
           <a
             href="/admin/rules"
-            class="min-h-[44px] inline-flex items-center px-3 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white underline"
+            class="tl-btn tl-btn-secondary"
           >
             Reset
           </a>
@@ -253,7 +239,7 @@
                     data-explanation="{{this.explanation}}"
                     data-source="{{this.source}}"
                     data-active="{{#if this.isActive}}true{{else}}false{{/if}}"
-                    class="min-h-[44px] px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-semibold text-xs transition-colors"
+                    class="tl-btn tl-btn-sm tl-btn-subtle"
                   >
                     Edit
                   </button>
@@ -262,7 +248,7 @@
                     <input type="hidden" name="_csrf" value="{{../csrfToken}}">
                     <button
                       type="submit"
-                      class="min-h-[44px] px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold text-xs transition-colors"
+                      class="tl-btn tl-btn-sm tl-btn-secondary"
                     >
                       {{#if this.isActive}}Pause{{else}}Activate{{/if}}
                     </button>
@@ -277,7 +263,7 @@
                     <input type="hidden" name="_csrf" value="{{../csrfToken}}">
                     <button
                       type="submit"
-                      class="min-h-[44px] px-3 py-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 font-semibold text-xs transition-colors"
+                      class="tl-btn tl-btn-sm tl-btn-danger-soft"
                     >
                       Delete
                     </button>
@@ -293,11 +279,11 @@
                 <div class="max-w-sm mx-auto space-y-2">
                   <p class="text-sm font-bold text-slate-800 dark:text-slate-200">No food analysis rules match your filters</p>
                   <p class="text-xs text-slate-500 dark:text-slate-400">Reset your search filters or add a new rule to classify previously unknown ingredients.</p>
-                  <div class="pt-2 flex justify-center gap-2">
-                    <a href="/admin/rules" class="min-h-[44px] inline-flex items-center px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  <div class="pt-2 flex flex-wrap justify-center gap-2">
+                    <a href="/admin/rules" class="tl-btn tl-btn-secondary">
                       Reset filters
                     </a>
-                    <button type="button" onclick="openAddRuleModal()" class="min-h-[44px] px-4 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold">
+                    <button type="button" onclick="openAddRuleModal()" class="tl-btn tl-btn-primary">
                       Add food rule
                     </button>
                   </div>
@@ -332,7 +318,7 @@
       <button
         type="button"
         onclick="closeAddRuleModal()"
-        class="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg min-w-[44px] min-h-[44px] flex items-center justify-center"
+        class="tl-btn tl-btn-icon tl-btn-subtle"
         aria-label="Close modal"
       >
         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
@@ -422,10 +408,10 @@
       <input type="hidden" name="isActive" value="true">
 
       <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2.5">
-        <button type="button" onclick="closeAddRuleModal()" class="min-h-[44px] px-4 py-2 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 rounded-lg text-xs font-semibold">
+        <button type="button" onclick="closeAddRuleModal()" class="tl-btn tl-btn-secondary">
           Cancel
         </button>
-        <button type="submit" class="min-h-[44px] px-4 py-2 bg-slate-900 dark:bg-emerald-700 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold shadow-sm">
+        <button type="submit" class="tl-btn tl-btn-primary">
           Save &amp; recalculate catalog
         </button>
       </div>
@@ -448,7 +434,7 @@
       <button
         type="button"
         onclick="closeEditRuleModal()"
-        class="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg min-w-[44px] min-h-[44px] flex items-center justify-center"
+        class="tl-btn tl-btn-icon tl-btn-subtle"
         aria-label="Close modal"
       >
         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
@@ -543,10 +529,10 @@
       </div>
 
       <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2.5">
-        <button type="button" onclick="closeEditRuleModal()" class="min-h-[44px] px-4 py-2 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 rounded-lg text-xs font-semibold">
+        <button type="button" onclick="closeEditRuleModal()" class="tl-btn tl-btn-secondary">
           Cancel
         </button>
-        <button type="submit" class="min-h-[44px] px-4 py-2 bg-slate-900 dark:bg-emerald-700 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold shadow-sm">
+        <button type="submit" class="tl-btn tl-btn-primary">
           Update &amp; recalculate catalog
         </button>
       </div>

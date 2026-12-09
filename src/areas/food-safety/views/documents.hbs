@@ -17,13 +17,13 @@
       </p>
     </div>
 
-    <div class="flex items-center gap-3">
-      <a href="/safety/licence/verify" class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded border border-slate-300 text-slate-700 bg-white hover:bg-slate-50 transition-colors">
-        <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+    <div class="flex flex-wrap items-center gap-2.5">
+      <a href="/safety/licence/verify" class="tl-btn tl-btn-secondary">
+        <svg class="w-4 h-4 text-slate-500 dark:text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
         Verify Licence
       </a>
       {{#if (or (eq user.role 'manufacturer') (eq user.role 'admin'))}}
-        <a href="/safety/documents/upload" class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded bg-emerald-700 text-white hover:bg-emerald-800 transition-colors shadow-sm">
+        <a href="/safety/documents/upload" class="tl-btn tl-btn-primary">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
           Upload Document
         </a>
@@ -89,7 +89,7 @@
           class="w-full pl-4 pr-10 py-2.5 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent font-medium"
         />
         {{#if query}}
-          <a href="/safety/documents{{#if (ne currentFilter.status 'all')}}?status={{currentFilter.status}}{{/if}}" class="absolute right-3 top-2.5 text-xs text-slate-400 hover:text-slate-600 font-bold">Clear</a>
+          <a href="/safety/documents{{#if (ne currentFilter.status 'all')}}?status={{currentFilter.status}}{{/if}}" class="tl-btn tl-btn-xs tl-btn-subtle absolute right-1.5 top-1/2 -translate-y-1/2">Clear</a>
         {{/if}}
       </div>
 
@@ -110,7 +110,7 @@
 
         <button
           type="submit"
-          class="w-full sm:w-auto px-5 py-2.5 bg-slate-900 text-white font-semibold text-sm rounded-lg hover:bg-slate-800 transition-colors whitespace-nowrap shadow-sm"
+          class="tl-btn tl-btn-dark w-full sm:w-auto px-5"
         >
           Search documents
         </button>
@@ -122,16 +122,16 @@
   <div class="flex items-center justify-between border-b border-slate-200 pb-3">
     <div class="flex items-center gap-2 overflow-x-auto">
       {{#if (or (eq user.role 'inspector') (eq user.role 'admin') (eq user.role 'manufacturer'))}}
-        <a href="/safety/documents{{#if query}}?q={{urlEncode query}}{{/if}}{{#if (and (ne currentFilter.type 'all') currentFilter.type)}}{{#if query}}&{{else}}?{{/if}}type={{currentFilter.type}}{{/if}}" class="px-3 py-1.5 rounded-md text-xs font-semibold {{#if (eq currentFilter.status 'all')}}bg-slate-900 text-white{{else}}text-slate-600 hover:bg-slate-100{{/if}}">
+        <a href="/safety/documents{{#if query}}?q={{urlEncode query}}{{/if}}{{#if (and (ne currentFilter.type 'all') currentFilter.type)}}{{#if query}}&{{else}}?{{/if}}type={{currentFilter.type}}{{/if}}" class="tl-btn tl-btn-sm {{#if (eq currentFilter.status 'all')}}tl-btn-dark{{else}}tl-btn-subtle{{/if}}">
           All Documents ({{stats.total}})
         </a>
-        <a href="/safety/documents?status=pending{{#if query}}&q={{urlEncode query}}{{/if}}{{#if (and (ne currentFilter.type 'all') currentFilter.type)}}&type={{currentFilter.type}}{{/if}}" class="px-3 py-1.5 rounded-md text-xs font-semibold {{#if (eq currentFilter.status 'pending')}}bg-amber-600 text-white{{else}}text-slate-600 hover:bg-slate-100{{/if}}">
+        <a href="/safety/documents?status=pending{{#if query}}&q={{urlEncode query}}{{/if}}{{#if (and (ne currentFilter.type 'all') currentFilter.type)}}&type={{currentFilter.type}}{{/if}}" class="tl-btn tl-btn-sm {{#if (eq currentFilter.status 'pending')}}bg-amber-600 border-amber-600 text-white hover:bg-amber-700{{else}}tl-btn-subtle{{/if}}">
           Pending Verification ({{stats.pending}})
         </a>
-        <a href="/safety/documents?status=approved{{#if query}}&q={{urlEncode query}}{{/if}}{{#if (and (ne currentFilter.type 'all') currentFilter.type)}}&type={{currentFilter.type}}{{/if}}" class="px-3 py-1.5 rounded-md text-xs font-semibold {{#if (eq currentFilter.status 'approved')}}bg-emerald-700 text-white{{else}}text-slate-600 hover:bg-slate-100{{/if}}">
-          Verified & Approved ({{stats.approved}})
+        <a href="/safety/documents?status=approved{{#if query}}&q={{urlEncode query}}{{/if}}{{#if (and (ne currentFilter.type 'all') currentFilter.type)}}&type={{currentFilter.type}}{{/if}}" class="tl-btn tl-btn-sm {{#if (eq currentFilter.status 'approved')}}tl-btn-primary{{else}}tl-btn-subtle{{/if}}">
+          Verified &amp; Approved ({{stats.approved}})
         </a>
-        <a href="/safety/documents?status=rejected{{#if query}}&q={{urlEncode query}}{{/if}}{{#if (and (ne currentFilter.type 'all') currentFilter.type)}}&type={{currentFilter.type}}{{/if}}" class="px-3 py-1.5 rounded-md text-xs font-semibold {{#if (eq currentFilter.status 'rejected')}}bg-rose-700 text-white{{else}}text-slate-600 hover:bg-slate-100{{/if}}">
+        <a href="/safety/documents?status=rejected{{#if query}}&q={{urlEncode query}}{{/if}}{{#if (and (ne currentFilter.type 'all') currentFilter.type)}}&type={{currentFilter.type}}{{/if}}" class="tl-btn tl-btn-sm {{#if (eq currentFilter.status 'rejected')}}tl-btn-danger{{else}}tl-btn-subtle{{/if}}">
           Rejected ({{stats.rejected}})
         </a>
       {{else}}
@@ -252,9 +252,9 @@
                         <input type="hidden" name="_csrf" value="{{../csrfToken}}">
                         <input type="hidden" name="action" value="approve">
                         <input type="hidden" name="notes" value="Official inspector verification approved">
-                        <button type="submit" class="w-full px-3 py-2 rounded text-xs font-bold bg-emerald-700 text-white hover:bg-emerald-800 transition-colors flex items-center justify-center gap-1.5 shadow-sm">
+                        <button type="submit" class="tl-btn tl-btn-primary w-full">
                           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
-                          Approve & Authenticate
+                          Approve &amp; Authenticate
                         </button>
                       </form>
 
@@ -263,7 +263,7 @@
                         <input type="hidden" name="_csrf" value="{{../csrfToken}}">
                         <input type="hidden" name="action" value="reject">
                         <textarea name="rejectionReason" rows="2" required placeholder="Mandatory reason for rejection..." class="w-full text-xs p-2 rounded border border-rose-300 focus:ring-1 focus:ring-rose-500 bg-rose-50/20"></textarea>
-                        <button type="submit" class="w-full px-3 py-2 rounded text-xs font-bold bg-rose-700 text-white hover:bg-rose-800 transition-colors flex items-center justify-center gap-1.5 shadow-sm">
+                        <button type="submit" class="tl-btn tl-btn-danger w-full">
                           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
                           Reject Document
                         </button>
@@ -305,7 +305,7 @@
       <span class="w-1.5 h-1.5 rounded-full bg-emerald-600 flex-shrink-0"></span>
       <span>Official accreditation records verified against national regulatory registries (BSTI, BFSA, FDA).</span>
     </div>
-    <a href="/about" class="text-slate-700 hover:text-slate-900 font-semibold underline flex-shrink-0">Standards methodology</a>
+    <a href="/about" class="tl-btn tl-btn-sm tl-btn-subtle shrink-0">Standards methodology</a>
   </div>
 
 </div>

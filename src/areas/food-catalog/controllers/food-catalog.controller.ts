@@ -101,6 +101,66 @@ export class FoodCatalogController {
   }
 
   /**
+   * Extracts custom / optional micronutrient rows (excluding the 8 core statutory fields)
+   * for pre-populating edit forms or preserving dynamic rows after validation errors.
+   */
+  private buildExtraNutritionRows(
+    nutritionFacts: Array<{ nutrient: string; amountPer100g: number; unit?: string }> = [],
+    submittedBody?: Record<string, any>,
+  ): Array<{ nutrient: string; amountPer100g: number | string; unit: string }> {
+    const coreKeys = new Set([
+      'energy',
+      'fat',
+      'total fat',
+      'saturated fat',
+      'carbohydrates',
+      'sugars',
+      'sugar',
+      'fiber',
+      'dietary fiber',
+      'protein',
+      'salt',
+    ]);
+
+    if (
+      submittedBody &&
+      (submittedBody.extraNutritionName !== undefined ||
+        submittedBody['extraNutritionName[]'] !== undefined)
+    ) {
+      const toArr = (v: any): any[] =>
+        Array.isArray(v) ? v : v !== undefined && v !== null ? [v] : [];
+      const names = toArr(
+        submittedBody.extraNutritionName ?? submittedBody['extraNutritionName[]'],
+      );
+      const amounts = toArr(
+        submittedBody.extraNutritionAmount ?? submittedBody['extraNutritionAmount[]'],
+      );
+      const units = toArr(
+        submittedBody.extraNutritionUnit ?? submittedBody['extraNutritionUnit[]'],
+      );
+      const rows: Array<{ nutrient: string; amountPer100g: number | string; unit: string }> = [];
+      for (let i = 0; i < names.length; i++) {
+        const nutrient = String(names[i] ?? '').trim();
+        if (!nutrient || coreKeys.has(nutrient.toLowerCase())) continue;
+        rows.push({
+          nutrient,
+          amountPer100g: amounts[i] ?? '',
+          unit: String(units[i] ?? 'mg').trim() || 'mg',
+        });
+      }
+      return rows;
+    }
+
+    return (nutritionFacts || [])
+      .filter((n) => !coreKeys.has(String(n.nutrient || '').trim().toLowerCase()))
+      .map((n) => ({
+        nutrient: n.nutrient,
+        amountPer100g: n.amountPer100g,
+        unit: n.unit || 'mg',
+      }));
+  }
+
+  /**
    * Catalog Discovery: Search, filter by category/tag, score breakdown
    */
   @Get()
@@ -290,6 +350,7 @@ export class FoodCatalogController {
       activeNav: 'catalog',
       categories: filterOptions.categories,
       dietaryTags: filterOptions.dietaryTags,
+      subCategoriesJson: JSON.stringify(filterOptions.subCategoriesByCategory || {}),
       barcode: barcode ? barcode.trim() : '',
       user,
     };
@@ -338,6 +399,7 @@ export class FoodCatalogController {
               'Your account is not yet approved. Please submit a safety document and wait for an Inspector to approve it before listing food products.',
             categories: filterOptions.categories,
             dietaryTags: filterOptions.dietaryTags,
+            subCategoriesJson: JSON.stringify(filterOptions.subCategoriesByCategory || {}),
             barcode: dto.barcode || '',
             productData: dto,
           });
@@ -368,13 +430,19 @@ export class FoodCatalogController {
       return res.redirect(`/catalog/product/${product.id}`);
     } catch (err) {
       const filterOptions = await this.catalogService.getFilterOptions();
+      const body = req.body || {};
+      const nutritionMap = this.buildNutritionMap([], body);
+      const extraNutritionRows = this.buildExtraNutritionRows([], body);
       return res.status(400).render('areas/food-catalog/views/create', {
         title: 'Submit Food to Catalog — TrueLabel',
         activeNav: 'catalog',
         error: err.message || 'Failed to register product',
         productData: dto,
+        nutritionMap,
+        extraNutritionRows,
         categories: filterOptions.categories,
         dietaryTags: filterOptions.dietaryTags,
+        subCategoriesJson: JSON.stringify(filterOptions.subCategoriesByCategory || {}),
         user: req.session?.user,
       });
     }
@@ -770,6 +838,7 @@ export class FoodCatalogController {
 
     const filterOptions = await this.catalogService.getFilterOptions();
     const nutritionMap = this.buildNutritionMap(product.nutritionFacts || []);
+    const extraNutritionRows = this.buildExtraNutritionRows(product.nutritionFacts || []);
     const rawIngredients = (product.ingredients || []).map((i) => i.name).join(', ');
 
     return {
@@ -777,9 +846,11 @@ export class FoodCatalogController {
       activeNav: 'catalog',
       product,
       nutritionMap,
+      extraNutritionRows,
       rawIngredients,
       categories: filterOptions.categories,
       dietaryTags: filterOptions.dietaryTags,
+      subCategoriesJson: JSON.stringify(filterOptions.subCategoriesByCategory || {}),
       user,
     };
   }
@@ -810,7 +881,11 @@ export class FoodCatalogController {
           .map((tag: string) => tag.trim())
           .filter(Boolean);
       }
-      if (body.nutrition_energy !== undefined) {
+      if (
+        body.nutrition_energy !== undefined ||
+        body.extraNutritionName !== undefined ||
+        body['extraNutritionName[]'] !== undefined
+      ) {
         dto.nutritionFacts = this.analyzer.buildNutritionFactsFromForm(body);
       }
       if (body.rawIngredients !== undefined) {
@@ -833,6 +908,10 @@ export class FoodCatalogController {
       const filterOptions = await this.catalogService.getFilterOptions();
       const body = req.body || {};
       const nutritionMap = this.buildNutritionMap(product.nutritionFacts || [], body);
+      const extraNutritionRows = this.buildExtraNutritionRows(
+        product.nutritionFacts || [],
+        body,
+      );
       const rawIngredients =
         body.rawIngredients !== undefined
           ? body.rawIngredients
@@ -844,6 +923,7 @@ export class FoodCatalogController {
         name: body.name ?? product.name,
         brand: body.brand ?? product.brand,
         category: body.category ?? product.category,
+        subCategory: body.subCategory !== undefined ? body.subCategory : product.subCategory,
         barcode: body.barcode ?? product.barcode,
         description: body.description !== undefined ? body.description : product.description,
         servingSize: body.servingSize || product.servingSize,
@@ -856,10 +936,12 @@ export class FoodCatalogController {
         error: err.message || 'Failed to update product',
         product: preservedProduct,
         nutritionMap,
+        extraNutritionRows,
         rawIngredients,
         dietaryTagsRaw: typeof body.dietaryTags === 'string' ? body.dietaryTags : undefined,
         categories: filterOptions.categories,
         dietaryTags: filterOptions.dietaryTags,
+        subCategoriesJson: JSON.stringify(filterOptions.subCategoriesByCategory || {}),
         user: req.session?.user,
       });
     }

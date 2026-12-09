@@ -122,4 +122,64 @@ describe('RecommendationEngine (Unit Tests - F17)', () => {
     expect(result.alternatives[0].rankingReasons.join(' ')).toContain('Clear of declared allergens (Peanut)');
     expect(result.alternatives[0].rankingReasons.join(' ')).toContain('Lower sugar');
   });
+
+  it('filters strictly by stored FoodProduct.subCategory so mismatched sub-types are excluded without hardcoded regexes', () => {
+    const honey = {
+      id: 36,
+      name: '100% Pure Indigenous Raw Honey',
+      brand: 'Dabur',
+      category: 'Pantry & Condiments',
+      subCategory: 'Honey & Sweeteners',
+      description: 'Pure bee honey without added syrup.',
+      status: 'active',
+      qualityScore: 84,
+      servingSize: 20,
+      servingUnit: 'g',
+      dietaryTags: [],
+      ingredients: [{ name: 'Honey', isAllergen: false, hazardLevel: 'safe', analysisStatus: 'matched' }],
+      nutritionFacts: [{ nutrient: 'Sugars', amountPer100g: 80, amountPerServing: 16, unit: 'g' }],
+    } as unknown as FoodProduct;
+
+    const oliveOil = {
+      ...honey,
+      id: 34,
+      name: 'Originale Extra Virgin Olive Oil',
+      subCategory: 'Cooking Oils & Fats',
+      description: 'Cold pressed olive oil.',
+      qualityScore: 97,
+      ingredients: [{ name: 'Extra Virgin Olive Oil', isAllergen: false, hazardLevel: 'safe', analysisStatus: 'matched' }],
+      nutritionFacts: [{ nutrient: 'Sugars', amountPer100g: 0, amountPerServing: 0, unit: 'g' }],
+    } as unknown as FoodProduct;
+
+    const soySauce = {
+      ...honey,
+      id: 35,
+      name: 'Naturally Brewed Soy Sauce',
+      subCategory: 'Fermented Liquid Seasonings',
+      description: 'Traditional fermented sauce.',
+      qualityScore: 91,
+      ingredients: [{ name: 'Soybeans', isAllergen: false, hazardLevel: 'safe', analysisStatus: 'matched' }],
+      nutritionFacts: [{ nutrient: 'Sugars', amountPer100g: 0.6, amountPerServing: 0.1, unit: 'g' }],
+    } as unknown as FoodProduct;
+
+    const cleanerManukaHoney = {
+      ...honey,
+      id: 37,
+      name: 'Raw Organic Manuka Honey',
+      subCategory: 'Honey & Sweeteners',
+      description: 'Single-origin raw honey.',
+      qualityScore: 95,
+    } as unknown as FoodProduct;
+
+    const pantryResult = engine.rankAlternatives(
+      honey,
+      [oliveOil, soySauce, cleanerManukaHoney],
+      null,
+    );
+
+    expect(pantryResult.targetSubGroupLabel).toBe('Honey & Sweeteners');
+    expect(pantryResult.filteredOutIncompatibleTypeCount).toBe(2);
+    expect(pantryResult.alternatives).toHaveLength(1);
+    expect(pantryResult.alternatives[0].product.id).toBe(37);
+  });
 });

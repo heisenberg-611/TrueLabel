@@ -60,4 +60,17 @@ describe('Feature F17: Better-Fit Food Recommendations (E2E)', () => {
     expect(searchRes.body.items[0].brand).toContain('Coca-Cola');
     expect(searchRes.body.items[0].name).toContain('Cola');
   });
+
+  it('never suggests olive oil or sauces for honey inside Pantry & Condiments', async () => {
+    const agent = request.agent(app.getHttpServer());
+    await agent.get('/auth/switch-role/consumer').expect(302);
+
+    const res = await agent
+      .get('/personal/recommendations?q=Honey')
+      .expect(200);
+    expect(res.text).toContain('Pantry &amp; Condiments');
+    expect(res.text).toContain('Honey &amp; Sweeteners');
+    expect(res.text).not.toContain('Originale Extra Virgin Olive Oil');
+    expect(res.text).not.toContain('Tomato Ketchup');
+  });
 });

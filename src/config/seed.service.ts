@@ -262,6 +262,7 @@ export class SeedService {
             name: prodData.name,
             brand: prodData.brand,
             category: prodData.category,
+            subCategory: prodData.subCategory || null,
             barcode: prodData.barcode,
             description: prodData.description,
             servingSize: prodData.servingSize,
@@ -314,6 +315,7 @@ export class SeedService {
         existing.name = prodData.name;
         existing.brand = prodData.brand;
         existing.category = prodData.category;
+        existing.subCategory = prodData.subCategory || null;
         existing.description = prodData.description;
         existing.servingSize = prodData.servingSize;
         existing.servingUnit = prodData.servingUnit;

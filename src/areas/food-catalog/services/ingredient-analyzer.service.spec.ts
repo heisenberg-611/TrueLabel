@@ -197,6 +197,34 @@ describe('IngredientAnalyzerService (Feature F03 Unit Tests)', () => {
       expect(result.isAllergen).toBe(false);
     });
 
+    it('should match singular/plural food keyword inflections such as potato -> Potatoes without substring leaks', () => {
+      const produceRule = makeRule({
+        id: 21,
+        name: 'Whole Fruits, Vegetables, Legumes & Seeds',
+        pattern: 'potato, tomatoes, cherry, flax seeds, lentil',
+        ruleType: 'ingredient',
+        hazardLevel: 'safe',
+      });
+      const eggRule = makeRule({
+        id: 22,
+        name: 'Egg',
+        pattern: 'egg',
+        ruleType: 'allergen',
+        allergenType: 'Egg',
+        hazardLevel: 'warning',
+      });
+
+      expect(service.analyzeSingleIngredient({ name: 'Potatoes' }, [produceRule]).analysisStatus).toBe('matched');
+      expect(service.analyzeSingleIngredient({ name: 'Sweet Potatoes' }, [produceRule]).analysisStatus).toBe('matched');
+      expect(service.analyzeSingleIngredient({ name: 'Tomato' }, [produceRule]).analysisStatus).toBe('matched');
+      expect(service.analyzeSingleIngredient({ name: 'Dried Cherries' }, [produceRule]).analysisStatus).toBe('matched');
+      expect(service.analyzeSingleIngredient({ name: 'Flax Seed' }, [produceRule]).analysisStatus).toBe('matched');
+      expect(service.analyzeSingleIngredient({ name: 'Red Lentils' }, [produceRule]).analysisStatus).toBe('matched');
+      expect(service.analyzeSingleIngredient({ name: 'Whole Eggs' }, [eggRule]).analysisStatus).toBe('matched');
+      // Guard: Eggplant must NOT match "egg" rule
+      expect(service.analyzeSingleIngredient({ name: 'Roasted Eggplant' }, [eggRule]).analysisStatus).toBe('unknown');
+    });
+
     it('should apply category-specific rules with priority over global rules', () => {
       // Arrange
       const input = { name: 'Phosphoric Acid (INS 338)' };
@@ -309,6 +337,43 @@ describe('IngredientAnalyzerService (Feature F03 Unit Tests)', () => {
         unit: 'kcal',
       });
       expect(sugars?.amountPerServing).toBe(10);
+    });
+
+    it('should append sanitized optional micronutrients/custom nutrients and ignore invalid or duplicate rows', () => {
+      const facts = service.buildNutritionFactsFromForm({
+        servingSize: '50',
+        nutrition_energy: '120',
+        extraNutritionName: ['Vitamin D', '  Added Sugars ', 'Fiber', 'vitamin d', 'InvalidNeg', 'Caffeine'],
+        extraNutritionAmount: ['2.5', '6', '4', '9', '-1', '80'],
+        extraNutritionUnit: ['mcg', 'g', 'g', 'mcg', 'mg', 'invalidUnit'],
+      });
+
+      expect(facts).toHaveLength(11); // 8 core + Vitamin D + Added Sugars + Caffeine
+
+      const vitD = facts.find((f) => f.nutrient === 'Vitamin D');
+      expect(vitD).toEqual({
+        nutrient: 'Vitamin D',
+        amountPer100g: 2.5,
+        amountPerServing: 1.25,
+        unit: 'mcg',
+      });
+
+      const addedSugars = facts.find((f) => f.nutrient === 'Added Sugars');
+      expect(addedSugars).toEqual({
+        nutrient: 'Added Sugars',
+        amountPer100g: 6,
+        amountPerServing: 3,
+        unit: 'g',
+      });
+
+      // Fallback invalid unit defaults cleanly to 'mg'
+      const caffeine = facts.find((f) => f.nutrient === 'Caffeine');
+      expect(caffeine).toEqual({
+        nutrient: 'Caffeine',
+        amountPer100g: 80,
+        amountPerServing: 40,
+        unit: 'mg',
+      });
     });
   });
 });

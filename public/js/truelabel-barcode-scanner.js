@@ -332,10 +332,8 @@
           var btn = document.createElement('button');
           btn.type = 'button';
           btn.className =
-            'min-h-[36px] px-2.5 py-1 rounded-md border text-xs font-mono font-bold transition-colors ' +
-            (cand.gs1Valid
-              ? 'border-emerald-600 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300'
-              : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200');
+            'tl-btn tl-btn-xs font-mono ' +
+            (cand.gs1Valid ? 'tl-btn-emerald-soft' : 'tl-btn-secondary');
           btn.textContent =
             cand.barcode +
             ' (' +
@@ -1647,8 +1645,7 @@
 
     var scanNextBtn = document.createElement('button');
     scanNextBtn.type = 'button';
-    scanNextBtn.className =
-      'min-h-[38px] px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-xs font-bold transition-colors';
+    scanNextBtn.className = 'tl-btn tl-btn-sm tl-btn-subtle';
     scanNextBtn.textContent = 'Scan next barcode';
     scanNextBtn.addEventListener('click', function () {
       clearActiveScan({ restartCamera: state.lastSource === 'camera' });
@@ -1656,8 +1653,7 @@
 
     var clearBtn = document.createElement('button');
     clearBtn.type = 'button';
-    clearBtn.className =
-      'min-h-[38px] px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 transition-colors';
+    clearBtn.className = 'tl-btn tl-btn-sm tl-btn-secondary';
     clearBtn.textContent = 'Clear result';
     clearBtn.addEventListener('click', function () {
       clearActiveScan({ restartCamera: false });
@@ -1814,14 +1810,12 @@
 
       var primaryLink = document.createElement('a');
       primaryLink.href = data.lookupUrl || data.detailUrl;
-      primaryLink.className =
-        'min-h-[44px] w-full inline-flex items-center justify-center px-4 py-2.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-bold transition-colors shadow-sm';
+      primaryLink.className = 'tl-btn w-full tl-btn-primary';
       primaryLink.textContent = 'Open food catalog dossier';
 
       var secondaryLink = document.createElement('a');
       secondaryLink.href = data.catalogSearchUrl || '/catalog';
-      secondaryLink.className =
-        'min-h-[44px] w-full inline-flex items-center justify-center px-4 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-xs font-bold transition-colors';
+      secondaryLink.className = 'tl-btn w-full tl-btn-secondary';
       secondaryLink.textContent = 'View in food catalog search';
 
       actions.appendChild(primaryLink);
@@ -1910,8 +1904,7 @@
 
       var editDigitsBtn = document.createElement('button');
       editDigitsBtn.type = 'button';
-      editDigitsBtn.className =
-        'min-h-[44px] w-full inline-flex items-center justify-center px-4 py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-slate-200 dark:text-slate-900 text-white text-xs font-bold transition-colors';
+      editDigitsBtn.className = 'tl-btn w-full tl-btn-dark';
       editDigitsBtn.textContent = 'Edit barcode digits in lookup';
       editDigitsBtn.addEventListener('click', function () {
         if (els.barcodeInput) {
@@ -1922,14 +1915,12 @@
 
       var notFoundLink = document.createElement('a');
       notFoundLink.href = (data && data.lookupUrl) || '/catalog';
-      notFoundLink.className =
-        'min-h-[44px] w-full inline-flex items-center justify-center px-4 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-xs font-bold transition-colors';
+      notFoundLink.className = 'tl-btn w-full tl-btn-secondary';
       notFoundLink.textContent = 'Open barcode lookup page';
 
       var browseLink = document.createElement('a');
       browseLink.href = '/catalog';
-      browseLink.className =
-        'min-h-[44px] w-full inline-flex items-center justify-center px-4 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold transition-colors';
+      browseLink.className = 'tl-btn w-full tl-btn-secondary';
       browseLink.textContent = 'Search catalog by name';
 
       missActions.appendChild(editDigitsBtn);
@@ -1994,7 +1985,7 @@
       var row = document.createElement('button');
       row.type = 'button';
       row.className =
-        'w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 hover:border-emerald-600 dark:hover:border-emerald-500 text-left flex items-center justify-between gap-2 text-xs transition-colors';
+        'w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 hover:border-emerald-600 dark:hover:border-emerald-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 text-left flex items-center justify-between gap-2 text-xs transition-colors cursor-pointer';
       row.addEventListener('click', function () {
         els.barcodeInput.value = item.barcode;
         lookupBarcode(item.barcode, { force: true, source: 'manual', engineLabel: 'Recent scan' });

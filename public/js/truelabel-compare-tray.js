@@ -178,7 +178,7 @@
           '</div>' +
           '<button type="button" data-tray-remove="' +
           item.id +
-          '" class="min-h-[32px] min-w-[32px] px-2 rounded text-[11px] font-semibold text-slate-500 hover:text-rose-700 dark:hover:text-rose-400" aria-label="Remove ' +
+          '" class="tl-btn tl-btn-xs tl-btn-icon tl-btn-danger-soft shrink-0" aria-label="Remove ' +
           escapeHtml(item.name) +
           '">&times;</button>' +
           '</div>'
@@ -210,7 +210,7 @@
           '</span>'
         : '') +
       '</div>' +
-      '<button type="button" id="truelabel-compare-clear-btn" class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 hover:text-rose-700 dark:hover:text-rose-400 px-1.5 py-1">Clear</button>' +
+      '<button type="button" id="truelabel-compare-clear-btn" class="tl-btn tl-btn-xs tl-btn-subtle">Clear</button>' +
       '</div>' +
       '<div class="space-y-1.5 mb-2.5">' +
       itemsHtml +
@@ -218,7 +218,7 @@
       '<div class="flex items-center gap-2">' +
       '<a href="' +
       compareHref +
-      '" class="flex-1 min-h-[40px] inline-flex items-center justify-center px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-emerald-700 dark:hover:bg-emerald-600 text-white font-semibold transition-colors">' +
+      '" class="tl-btn tl-btn-sm tl-btn-primary flex-1">' +
       escapeHtml(ctaLabel) +
       '</a>' +
       '</div>';

@@ -64,23 +64,23 @@
           </a>
 
         {{else if (eq user.role "manufacturer")}}
-          <a href="/safety/documents" class="whitespace-nowrap px-3 py-2 rounded-full hover:text-slate-950 hover:bg-slate-100 transition-colors {{#if (eq activeNav 'documents')}}text-ff-forest dark:text-ff-lime bg-ff-lime/40 dark:bg-ff-forest font-extrabold{{/if}}">
+          <a href="/safety/documents" class="whitespace-nowrap px-3 py-2 rounded-full hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors {{#if (eq activeNav 'documents')}}text-ff-forest dark:text-ff-lime bg-ff-lime/40 dark:bg-ff-forest font-extrabold{{/if}}">
             Safety Docs
           </a>
 
         {{else if (eq user.role "inspector")}}
-          <a href="/community/reports/queue" class="whitespace-nowrap px-3 py-2 rounded-full hover:text-slate-950 hover:bg-slate-100 transition-colors flex items-center gap-1.5 {{#if (eq activeNav 'complaints')}}text-ff-forest dark:text-ff-lime bg-ff-lime/40 dark:bg-ff-forest font-extrabold{{else}}text-slate-700 dark:text-slate-200{{/if}}">
+          <a href="/community/reports/queue" class="whitespace-nowrap px-3 py-2 rounded-full hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors flex items-center gap-1.5 {{#if (eq activeNav 'complaints')}}text-ff-forest dark:text-ff-lime bg-ff-lime/40 dark:bg-ff-forest font-extrabold{{else}}text-slate-700 dark:text-slate-200{{/if}}">
             <span class="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0"></span>
             Complaint Queue
           </a>
 
         {{else if (eq user.role "admin")}}
-          <a href="/dashboard" class="whitespace-nowrap px-3 py-2 rounded-full hover:text-slate-950 hover:bg-slate-100 transition-colors {{#if (eq activeNav 'dashboard')}}text-ff-forest dark:text-ff-lime bg-ff-lime/40 dark:bg-ff-forest font-extrabold{{/if}}">
+          <a href="/dashboard" class="whitespace-nowrap px-3 py-2 rounded-full hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors {{#if (eq activeNav 'dashboard')}}text-ff-forest dark:text-ff-lime bg-ff-lime/40 dark:bg-ff-forest font-extrabold{{/if}}">
             Admin Console
           </a>
 
         {{else}}
-          <a href="/safety/licence/verify" class="whitespace-nowrap px-3 py-2 rounded-full hover:text-slate-950 hover:bg-slate-100 transition-colors {{#if (eq activeNav 'verify')}}text-ff-forest dark:text-ff-lime bg-ff-lime/40 dark:bg-ff-forest font-extrabold{{/if}}">
+          <a href="/safety/licence/verify" class="whitespace-nowrap px-3 py-2 rounded-full hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors {{#if (eq activeNav 'verify')}}text-ff-forest dark:text-ff-lime bg-ff-lime/40 dark:bg-ff-forest font-extrabold{{/if}}">
             Verify Licence
           </a>
         {{/if}}
@@ -91,7 +91,7 @@
     <div class="hidden md:flex items-center gap-2.5 shrink-0">
       <a
         href="/catalog/scan"
-        class="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold transition-colors whitespace-nowrap {{#if (eq activeNav 'scan')}}border-emerald-600 bg-emerald-50 text-emerald-800{{else}}border-slate-200 bg-slate-50 hover:border-emerald-600 hover:bg-emerald-50/70 text-slate-700 hover:text-emerald-800{{/if}}"
+        class="tl-btn tl-btn-sm {{#if (eq activeNav 'scan')}}tl-btn-emerald-soft border-emerald-600 dark:border-emerald-500{{else}}tl-btn-secondary hover:border-emerald-600 dark:hover:border-emerald-500{{/if}}"
         title="Scan food barcode with Camera OCR"
       >
         <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7V5a2 2 0 012-2h2m10 0h2a2 2 0 012 2v2m0 10v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 9v6m3-6v6m3-6v6m3-6v6"/></svg>
@@ -263,10 +263,10 @@
             </div>
 
             <!-- Sign Out -->
-            <div class="pt-1 border-t border-slate-100">
+            <div class="pt-1 border-t border-slate-100 dark:border-slate-800">
               <form action="/auth/logout" method="POST" class="w-full">
                 <input type="hidden" name="_csrf" value="{{csrfToken}}">
-                <button type="submit" class="w-full text-left px-4 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50 flex items-center justify-between">
+                <button type="submit" class="w-full text-left px-4 py-2 text-xs font-bold text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 flex items-center justify-between focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-600">
                   <span>Sign Out</span>
                   <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
                 </button>
@@ -276,11 +276,11 @@
         </div>
       {{else}}
         <!-- Guest Authentication Actions -->
-        <div class="flex items-center gap-3">
-          <a href="/auth/login" class="text-xs font-bold text-slate-700 hover:text-slate-950 transition-colors">
+        <div class="flex items-center gap-2">
+          <a href="/auth/login" class="tl-btn tl-btn-sm tl-btn-secondary">
             Sign In
           </a>
-          <a href="/auth/register" class="px-3.5 py-2 rounded-lg bg-slate-950 hover:bg-slate-800 text-white font-bold text-xs uppercase tracking-wider transition-colors shadow-sm">
+          <a href="/auth/register" class="tl-btn tl-btn-sm tl-btn-dark">
             Create Account
           </a>
         </div>
@@ -290,7 +290,7 @@
       <button
         id="theme-toggle-desktop"
         type="button"
-        class="p-2 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-600 border border-slate-200"
+        class="tl-btn tl-btn-sm tl-btn-secondary px-2.5"
         title="Toggle color theme (Light / Dark)"
         aria-label="Toggle color theme"
       >
@@ -310,7 +310,7 @@
     <div class="flex items-center gap-1.5 lg:hidden">
       <a
         href="/catalog/scan"
-        class="min-h-[44px] min-w-[44px] flex items-center justify-center p-2 rounded-lg border transition-colors {{#if (eq activeNav 'scan')}}border-emerald-600 bg-emerald-50 text-emerald-800{{else}}border-slate-200 text-slate-700 hover:text-emerald-800 hover:bg-emerald-50{{/if}}"
+        class="tl-btn min-h-[44px] min-w-[44px] p-2 {{#if (eq activeNav 'scan')}}tl-btn-emerald-soft border-emerald-600 dark:border-emerald-500{{else}}tl-btn-secondary{{/if}}"
         title="Scan barcode with Camera OCR"
         aria-label="Scan barcode with Camera OCR"
       >
@@ -320,14 +320,14 @@
       <button
         id="theme-toggle-mobile-header"
         type="button"
-        class="min-h-[44px] min-w-[44px] flex items-center justify-center p-2 rounded-lg text-slate-700 hover:text-slate-950 hover:bg-slate-100 border border-slate-200 transition-colors"
+        class="tl-btn tl-btn-secondary min-h-[44px] min-w-[44px] p-2"
         title="Toggle color theme"
         aria-label="Toggle color theme"
       >
         <svg id="theme-sun-mobile-header" class="w-4 h-4 hidden text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
         </svg>
-        <svg id="theme-moon-mobile-header" class="w-4 h-4 block text-slate-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <svg id="theme-moon-mobile-header" class="w-4 h-4 block text-slate-700 dark:text-slate-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
         </svg>
       </button>
@@ -338,7 +338,7 @@
         aria-label="Toggle navigation menu"
         aria-expanded="false"
         aria-controls="mobile-menu"
-        class="min-h-[44px] min-w-[44px] flex items-center justify-center p-2 rounded-lg text-slate-700 hover:text-slate-950 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-slate-900 transition-colors"
+        class="tl-btn tl-btn-secondary min-h-[44px] min-w-[44px] p-2"
       >
         <svg id="hamburger-icon" class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
@@ -375,7 +375,7 @@
         </div>
         <form action="/auth/logout" method="POST">
           <input type="hidden" name="_csrf" value="{{csrfToken}}">
-          <button type="submit" class="text-xs font-bold px-2.5 py-1 rounded bg-white border border-slate-300 text-slate-700 hover:bg-slate-100">
+          <button type="submit" class="tl-btn tl-btn-sm tl-btn-secondary">
             Sign Out
           </button>
         </form>
@@ -570,26 +570,26 @@
 
     <!-- Mobile Guest Actions -->
     {{#unless user}}
-      <div class="pt-3 border-t border-slate-100 grid grid-cols-2 gap-2.5">
-        <a href="/auth/login" class="min-h-[44px] flex items-center justify-center text-center px-3 py-2.5 rounded-lg border border-slate-300 text-slate-800 font-bold text-xs hover:bg-slate-50 transition-colors">
+      <div class="pt-3 border-t border-slate-100 dark:border-slate-800 grid grid-cols-2 gap-2.5">
+        <a href="/auth/login" class="tl-btn tl-btn-secondary w-full">
           Sign In
         </a>
-        <a href="/auth/register" class="min-h-[44px] flex items-center justify-center text-center px-3 py-2.5 rounded-lg bg-slate-950 text-white font-bold text-xs uppercase tracking-wider hover:bg-slate-800 transition-colors">
+        <a href="/auth/register" class="tl-btn tl-btn-dark w-full">
           Create Account
         </a>
       </div>
     {{/unless}}
 
     <!-- Mobile Theme Switcher Row -->
-    <div class="pt-3 border-t border-slate-200 flex items-center justify-between px-1">
-      <div class="flex items-center gap-2 text-xs font-bold text-slate-700">
-        <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" /></svg>
+    <div class="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between px-1">
+      <div class="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-200">
+        <svg class="w-4 h-4 text-slate-500 dark:text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" /></svg>
         <span>Color Theme</span>
       </div>
       <button
         id="theme-toggle-drawer"
         type="button"
-        class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 hover:bg-slate-100 transition-colors"
+        class="tl-btn tl-btn-sm tl-btn-subtle"
       >
         <span id="theme-drawer-text">Switch Mode</span>
       </button>
