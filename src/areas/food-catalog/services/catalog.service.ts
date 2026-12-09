@@ -421,6 +421,7 @@ export class CatalogService {
       name: dto.name.trim(),
       brand: dto.brand.trim(),
       category: dto.category.trim(),
+      subCategory: dto.subCategory?.trim() || null,
       barcode: cleanBarcode,
       imageUrl: dto.imageUrl || '/images/default-food.png',
       description: dto.description?.trim(),
@@ -521,6 +522,9 @@ export class CatalogService {
     if (dto.name) product.name = dto.name.trim();
     if (dto.brand) product.brand = dto.brand.trim();
     if (dto.category) product.category = dto.category.trim();
+    if (dto.subCategory !== undefined) {
+      product.subCategory = dto.subCategory?.trim() || null;
+    }
     if (dto.description !== undefined) product.description = dto.description?.trim();
     if (dto.imageUrl) product.imageUrl = dto.imageUrl;
     if (dto.servingSize) product.servingSize = dto.servingSize;
@@ -1064,7 +1068,11 @@ export class CatalogService {
   /**
    * Get unique categories and dietary tags for filters
    */
-  async getFilterOptions(): Promise<{ categories: string[]; dietaryTags: string[] }> {
+  async getFilterOptions(): Promise<{
+    categories: string[];
+    dietaryTags: string[];
+    subCategoriesByCategory: Record<string, string[]>;
+  }> {
     return {
       categories: [
         'Dairy & Plant Milks',
@@ -1076,6 +1084,42 @@ export class CatalogService {
         'Packaged Meals',
       ],
       dietaryTags: ['Vegan', 'Vegetarian', 'Gluten-Free', 'Halal', 'Low-Sugar', 'Organic'],
+      subCategoriesByCategory: {
+        'Dairy & Plant Milks': [
+          'Milks & Plant Drinks',
+          'Yogurt & Cultured Dairy',
+          'Cheese & Solid Dairy',
+        ],
+        Beverages: [
+          'Ready-to-Drink Beverages',
+          'Teas & Coffees',
+        ],
+        'Bakery & Bread': [
+          'Breads & Loaves',
+          'Biscuits, Cookies & Wafers',
+        ],
+        'Snacks & Confectionery': [
+          'Savory Chips & Crackers',
+          'Chocolate & Sweet Snacks',
+          'Candy & Confectionery',
+        ],
+        'Cereals & Breakfast': [
+          'Breakfast Cereals & Oats',
+          'Seeds & Toppings',
+        ],
+        'Pantry & Condiments': [
+          'Honey & Sweeteners',
+          'Cooking Oils & Fats',
+          'Nut & Seed Spreads',
+          'Sauces & Dipping Condiments',
+          'Fermented Liquid Seasonings',
+          'Dry Pasta & Grains',
+          'Spices & Seasonings',
+        ],
+        'Packaged Meals': [
+          'Prepared & Packaged Meals',
+        ],
+      },
     };
   }
 

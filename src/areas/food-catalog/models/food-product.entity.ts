@@ -26,6 +26,9 @@ export class FoodProduct {
   @Column({ length: 100 })
   category: string; // e.g. Dairy, Beverages, Bakery, Snacks, Pantry
 
+  @Column({ type: 'varchar', length: 80, nullable: true })
+  subCategory?: string | null; // e.g. Honey & Sweeteners, Sauces & Condiments, Breads & Loaves
+
   @Index({ unique: true })
   @Column({ length: 64, unique: true })
   barcode: string;

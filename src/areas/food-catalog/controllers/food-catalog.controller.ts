@@ -350,6 +350,7 @@ export class FoodCatalogController {
       activeNav: 'catalog',
       categories: filterOptions.categories,
       dietaryTags: filterOptions.dietaryTags,
+      subCategoriesJson: JSON.stringify(filterOptions.subCategoriesByCategory || {}),
       barcode: barcode ? barcode.trim() : '',
       user,
     };
@@ -398,6 +399,7 @@ export class FoodCatalogController {
               'Your account is not yet approved. Please submit a safety document and wait for an Inspector to approve it before listing food products.',
             categories: filterOptions.categories,
             dietaryTags: filterOptions.dietaryTags,
+            subCategoriesJson: JSON.stringify(filterOptions.subCategoriesByCategory || {}),
             barcode: dto.barcode || '',
             productData: dto,
           });
@@ -440,6 +442,7 @@ export class FoodCatalogController {
         extraNutritionRows,
         categories: filterOptions.categories,
         dietaryTags: filterOptions.dietaryTags,
+        subCategoriesJson: JSON.stringify(filterOptions.subCategoriesByCategory || {}),
         user: req.session?.user,
       });
     }
@@ -847,6 +850,7 @@ export class FoodCatalogController {
       rawIngredients,
       categories: filterOptions.categories,
       dietaryTags: filterOptions.dietaryTags,
+      subCategoriesJson: JSON.stringify(filterOptions.subCategoriesByCategory || {}),
       user,
     };
   }
@@ -919,6 +923,7 @@ export class FoodCatalogController {
         name: body.name ?? product.name,
         brand: body.brand ?? product.brand,
         category: body.category ?? product.category,
+        subCategory: body.subCategory !== undefined ? body.subCategory : product.subCategory,
         barcode: body.barcode ?? product.barcode,
         description: body.description !== undefined ? body.description : product.description,
         servingSize: body.servingSize || product.servingSize,
@@ -936,6 +941,7 @@ export class FoodCatalogController {
         dietaryTagsRaw: typeof body.dietaryTags === 'string' ? body.dietaryTags : undefined,
         categories: filterOptions.categories,
         dietaryTags: filterOptions.dietaryTags,
+        subCategoriesJson: JSON.stringify(filterOptions.subCategoriesByCategory || {}),
         user: req.session?.user,
       });
     }

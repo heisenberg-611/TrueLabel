@@ -14,6 +14,7 @@ import {
 export interface PaginatedRecommendationsResult {
   targetProduct: FoodProduct;
   sameCategoryOnly: string;
+  targetSubGroupLabel: string | null;
   items: RecommendedAlternative[];
   total: number;
   page: number;
@@ -22,6 +23,7 @@ export interface PaginatedRecommendationsResult {
   hasNextPage: boolean;
   hasPrevPage: boolean;
   filteredOutConflictCount: number;
+  filteredOutIncompatibleTypeCount: number;
   lowerOrEqualScoreSkippedCount: number;
   searchQuery?: string;
 }
@@ -104,13 +106,17 @@ export class RecommendationService {
   ): Promise<{
     items: RecommendedAlternative[];
     filteredOutConflictCount: number;
+    filteredOutIncompatibleTypeCount: number;
     sameCategoryOnly: string;
+    targetSubGroupLabel: string | null;
   }> {
     if (!targetProduct || targetProduct.status === 'archived') {
       return {
         items: [],
         filteredOutConflictCount: 0,
+        filteredOutIncompatibleTypeCount: 0,
         sameCategoryOnly: targetProduct?.category || '',
+        targetSubGroupLabel: null,
       };
     }
 
@@ -129,7 +135,9 @@ export class RecommendationService {
     return {
       items: evaluated.alternatives.slice(0, Math.max(1, limit)),
       filteredOutConflictCount: evaluated.filteredOutConflictCount,
+      filteredOutIncompatibleTypeCount: evaluated.filteredOutIncompatibleTypeCount,
       sameCategoryOnly: evaluated.sameCategoryOnly,
+      targetSubGroupLabel: evaluated.targetSubGroupLabel,
     };
   }
 
@@ -195,6 +203,7 @@ export class RecommendationService {
     return {
       targetProduct,
       sameCategoryOnly: evaluated.sameCategoryOnly,
+      targetSubGroupLabel: evaluated.targetSubGroupLabel,
       items: pagedItems,
       total,
       page: clampedPage,
@@ -203,6 +212,7 @@ export class RecommendationService {
       hasNextPage: clampedPage < totalPages,
       hasPrevPage: clampedPage > 1,
       filteredOutConflictCount: evaluated.filteredOutConflictCount,
+      filteredOutIncompatibleTypeCount: evaluated.filteredOutIncompatibleTypeCount,
       lowerOrEqualScoreSkippedCount: evaluated.lowerOrEqualScoreSkippedCount,
       searchQuery: params.q?.trim() || undefined,
     };

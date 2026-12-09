@@ -67,6 +67,10 @@ export class CreateFoodProductDto {
   @IsString()
   category: string;
 
+  @IsOptional()
+  @IsString()
+  subCategory?: string;
+
   @IsNotEmpty({ message: 'Barcode is required' })
   @IsString()
   barcode: string;
