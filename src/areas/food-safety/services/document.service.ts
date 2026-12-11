@@ -370,11 +370,36 @@ export class DocumentService {
   }
 
   /**
-   * Aggregate statistics for dashboard summary
+   * Look up a manufacturer's corporate statutory licence by company name (Feature F06).
+   * Returns null if no matching licence exists rather than falling back to another company's record.
    */
-  async getStatistics(): Promise<DocumentStatistics> {
+  async findLicenceForCompany(companyName?: string): Promise<ManufacturerLicence | null> {
+    if (!companyName || !companyName.trim()) {
+      return null;
+    }
+
+    const normalized = companyName.trim().toLowerCase();
+    const licences = await this.licenceRepo.find({
+      order: { id: 'ASC' },
+    });
+
+    return (
+      licences.find(
+        (l) =>
+          l.companyName.toLowerCase() === normalized ||
+          l.companyName.toLowerCase().includes(normalized) ||
+          normalized.includes(l.companyName.toLowerCase()),
+      ) || null
+    );
+  }
+
+  /**
+   * Aggregate statistics for dashboard summary (global or scoped to one manufacturer)
+   */
+  async getStatistics(manufacturerId?: number): Promise<DocumentStatistics> {
     const computeStats = async (): Promise<DocumentStatistics> => {
       const all = await this.documentRepo.find({
+        ...(manufacturerId ? { where: { manufacturerId } } : {}),
         select: ['id', 'status', 'expiryDate'],
       });
       const now = new Date();
@@ -406,7 +431,8 @@ export class DocumentService {
     };
 
     if (this.cache) {
-      return this.cache.getOrSet('safety:stats', 5 * 60_000, computeStats);
+      const cacheKey = manufacturerId ? `safety:stats:mfg:${manufacturerId}` : 'safety:stats';
+      return this.cache.getOrSet(cacheKey, 5 * 60_000, computeStats);
     }
     return computeStats();
   }

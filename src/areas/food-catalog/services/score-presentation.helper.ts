@@ -134,8 +134,11 @@ export function mapCategoryIcon(category: string): string {
   if (lower.includes('dairy') || lower.includes('milk') || lower.includes('yogurt')) {
     return '/images/icons/dairy.svg';
   }
-  if (lower.includes('grain') || lower.includes('bakery') || lower.includes('oat') || lower.includes('cereal')) {
+  if (lower.includes('grain') || lower.includes('oat') || lower.includes('cereal') || lower.includes('breakfast')) {
     return '/images/icons/grains.svg';
+  }
+  if (lower.includes('bakery') || lower.includes('bread')) {
+    return '/images/icons/bakery.svg';
   }
   if (lower.includes('beverage') || lower.includes('drink') || lower.includes('juice') || lower.includes('tea')) {
     return '/images/icons/beverages.svg';

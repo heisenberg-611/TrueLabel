@@ -2,18 +2,33 @@
 <div class="space-y-8">
 
   <!-- Header Banner -->
-  <div class="bg-white border border-slate-200 rounded-lg p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+  <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
     <div>
-      <div class="flex items-center gap-2">
-        <span class="inline-flex items-center px-2.5 py-0.5 rounded text-xs font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-300">
-          Official Food Safety Registry
-        </span>
+      <div class="flex flex-wrap items-center gap-2">
+        {{#if isManufacturerMineView}}
+          <span class="inline-flex items-center px-2.5 py-0.5 rounded text-xs font-bold uppercase tracking-wider bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
+            My Enterprise Compliance Docs
+          </span>
+          <span class="text-xs font-mono text-slate-500 dark:text-slate-400">Org ID: #{{user.id}}</span>
+        {{else}}
+          <span class="inline-flex items-center px-2.5 py-0.5 rounded text-xs font-bold uppercase tracking-wider bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
+            Official Food Safety Registry
+          </span>
+        {{/if}}
       </div>
-      <h1 class="text-2xl md:text-3xl font-extrabold text-slate-900 tracking-tight mt-1">
-        Safety Documents & Verified Accreditations
+      <h1 class="text-2xl md:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight mt-1">
+        {{#if isManufacturerMineView}}
+          {{user.name}} — Safety Documents
+        {{else}}
+          Safety Documents & Verified Accreditations
+        {{/if}}
       </h1>
-      <p class="text-sm text-slate-600 mt-1 max-w-2xl">
-        Official repository of verified food manufacturing licences, ISO safety standards, halal certifications, and independent laboratory analysis reports.
+      <p class="text-sm text-slate-600 dark:text-slate-300 mt-1 max-w-2xl">
+        {{#if isManufacturerMineView}}
+          Your company&rsquo;s submitted compliance certificates, laboratory analysis reports, and inspector audit decisions.
+        {{else}}
+          Official repository of verified food manufacturing licences, ISO safety standards, halal certifications, and independent laboratory analysis reports.
+        {{/if}}
       </p>
     </div>
 
@@ -30,6 +45,35 @@
       {{/if}}
     </div>
   </div>
+
+  {{#if (eq user.role 'manufacturer')}}
+    <!-- Manufacturer Scope Separation: My Company Docs vs Public Verified Registry -->
+    <div class="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2 shadow-sm">
+      <div class="flex flex-wrap items-center gap-2">
+        <a
+          href="/safety/documents"
+          class="tl-btn tl-btn-sm {{#if isManufacturerMineView}}tl-btn-primary{{else}}tl-btn-subtle{{/if}}"
+        >
+          <span>My Company Documents</span>
+          <span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold {{#if isManufacturerMineView}}bg-white/20 text-white{{else}}bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-200{{/if}}">{{myStats.total}}</span>
+        </a>
+        <a
+          href="/safety/documents?scope=public"
+          class="tl-btn tl-btn-sm {{#if isManufacturerPublicView}}tl-btn-dark{{else}}tl-btn-subtle{{/if}}"
+        >
+          <span>Public Verified Registry</span>
+          <span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold {{#if isManufacturerPublicView}}bg-white/20 text-white{{else}}bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-200{{/if}}">{{publicStats.approved}}</span>
+        </a>
+      </div>
+      <span class="text-xs text-slate-500 dark:text-slate-400 px-2">
+        {{#if isManufacturerMineView}}
+          Showing only documents submitted by <strong class="text-slate-800 dark:text-slate-200">{{user.name}}</strong>
+        {{else}}
+          Browsing all inspector-approved accreditations in the public registry
+        {{/if}}
+      </span>
+    </div>
+  {{/if}}
 
   <!-- Notification Alerts -->
   {{#if uploaded}}
@@ -51,33 +95,54 @@
   {{/if}}
 
   <!-- Metrics Overview Cards -->
-  <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
-    <div class="bg-white border border-slate-200 rounded-lg p-4">
-      <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total Documents</div>
-      <div class="text-2xl font-black text-slate-900 mt-1">{{stats.total}}</div>
-      <div class="text-xs text-slate-400 mt-1">Submitted in registry</div>
+  {{#if isPublicRegistryView}}
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+      <div class="bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800 rounded-lg p-4 bg-emerald-50/30 dark:bg-emerald-950/30">
+        <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">Verified &amp; Approved</div>
+        <div class="text-2xl font-black text-emerald-800 dark:text-emerald-300 mt-1">{{stats.approved}}</div>
+        <div class="text-xs text-emerald-600 dark:text-emerald-400 mt-1">Officially authenticated across all manufacturers</div>
+      </div>
+      <div class="bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-800 rounded-lg p-4 bg-rose-50/30 dark:bg-rose-950/30">
+        <div class="text-[11px] font-bold uppercase tracking-wider text-rose-700 dark:text-rose-400">Expiring Soon (30d)</div>
+        <div class="text-2xl font-black text-rose-800 dark:text-rose-300 mt-1">{{stats.expiringSoon}}</div>
+        <div class="text-xs text-rose-600 dark:text-rose-400 mt-1">Renewal required</div>
+      </div>
     </div>
-    <div class="bg-white border border-amber-200 rounded-lg p-4 bg-amber-50/30">
-      <div class="text-[11px] font-bold uppercase tracking-wider text-amber-700">Pending Review</div>
-      <div class="text-2xl font-black text-amber-800 mt-1">{{stats.pending}}</div>
-      <div class="text-xs text-amber-600 mt-1">Awaiting inspector audit</div>
+  {{else}}
+    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4">
+        <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          {{#if isManufacturerMineView}}Company Documents{{else}}Total Documents{{/if}}
+        </div>
+        <div class="text-2xl font-black text-slate-900 dark:text-white mt-1">{{stats.total}}</div>
+        <div class="text-xs text-slate-400 mt-1">
+          {{#if isManufacturerMineView}}Submitted by your organization{{else}}Submitted in registry{{/if}}
+        </div>
+      </div>
+      <div class="bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-800 rounded-lg p-4 bg-amber-50/30 dark:bg-amber-950/30">
+        <div class="text-[11px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400">Pending Review</div>
+        <div class="text-2xl font-black text-amber-800 dark:text-amber-300 mt-1">{{stats.pending}}</div>
+        <div class="text-xs text-amber-600 dark:text-amber-400 mt-1">Awaiting inspector audit</div>
+      </div>
+      <div class="bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800 rounded-lg p-4 bg-emerald-50/30 dark:bg-emerald-950/30">
+        <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">Verified &amp; Approved</div>
+        <div class="text-2xl font-black text-emerald-800 dark:text-emerald-300 mt-1">{{stats.approved}}</div>
+        <div class="text-xs text-emerald-600 dark:text-emerald-400 mt-1">Officially authenticated</div>
+      </div>
+      <div class="bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-800 rounded-lg p-4 bg-rose-50/30 dark:bg-rose-950/30">
+        <div class="text-[11px] font-bold uppercase tracking-wider text-rose-700 dark:text-rose-400">Expiring Soon (30d)</div>
+        <div class="text-2xl font-black text-rose-800 dark:text-rose-300 mt-1">{{stats.expiringSoon}}</div>
+        <div class="text-xs text-rose-600 dark:text-rose-400 mt-1">Renewal required</div>
+      </div>
     </div>
-    <div class="bg-white border border-emerald-200 rounded-lg p-4 bg-emerald-50/30">
-      <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Verified & Approved</div>
-      <div class="text-2xl font-black text-emerald-800 mt-1">{{stats.approved}}</div>
-      <div class="text-xs text-emerald-600 mt-1">Officially authenticated</div>
-    </div>
-    <div class="bg-white border border-rose-200 rounded-lg p-4 bg-rose-50/30">
-      <div class="text-[11px] font-bold uppercase tracking-wider text-rose-700">Expiring Soon (30d)</div>
-      <div class="text-2xl font-black text-rose-800 mt-1">{{stats.expiringSoon}}</div>
-      <div class="text-xs text-rose-600 mt-1">Renewal required</div>
-    </div>
-  </div>
+  {{/if}}
 
   <!-- Search & Filter Controls -->
-  <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-sm space-y-4">
+  <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 shadow-sm space-y-4">
     <form action="/safety/documents" method="GET" class="flex flex-col md:flex-row gap-3">
-      {{#if (ne currentFilter.status 'all')}}
+      {{#if isManufacturerPublicView}}
+        <input type="hidden" name="scope" value="public">
+      {{else if (ne currentFilter.status 'all')}}
         <input type="hidden" name="status" value="{{currentFilter.status}}">
       {{/if}}
       <div class="flex-grow relative">
@@ -85,11 +150,11 @@
           type="text"
           name="q"
           value="{{query}}"
-          placeholder="Search by company name, certificate number, or issuer (e.g. BSTI, ISO-22000, Halal...)"
-          class="w-full pl-4 pr-10 py-2.5 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent font-medium"
+          placeholder="{{#if isManufacturerMineView}}Search your certificates by number or issuer...{{else}}Search by company name, certificate number, or issuer (e.g. BSTI, ISO-22000, Halal...){{/if}}"
+          class="w-full pl-4 pr-10 py-2.5 border border-slate-300 dark:border-slate-700 rounded-lg text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-900 font-medium"
         />
         {{#if query}}
-          <a href="/safety/documents{{#if (ne currentFilter.status 'all')}}?status={{currentFilter.status}}{{/if}}" class="tl-btn tl-btn-xs tl-btn-subtle absolute right-1.5 top-1/2 -translate-y-1/2">Clear</a>
+          <a href="/safety/documents{{#if isManufacturerPublicView}}?scope=public{{else if (ne currentFilter.status 'all')}}?status={{currentFilter.status}}{{/if}}" class="tl-btn tl-btn-xs tl-btn-subtle absolute right-1.5 top-1/2 -translate-y-1/2">Clear</a>
         {{/if}}
       </div>
 
@@ -119,11 +184,11 @@
   </div>
 
   <!-- Filter Navigation Tabs -->
-  <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+  <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
     <div class="flex items-center gap-2 overflow-x-auto">
-      {{#if (or (eq user.role 'inspector') (eq user.role 'admin') (eq user.role 'manufacturer'))}}
+      {{#if (or (eq user.role 'inspector') (eq user.role 'admin') isManufacturerMineView)}}
         <a href="/safety/documents{{#if query}}?q={{urlEncode query}}{{/if}}{{#if (and (ne currentFilter.type 'all') currentFilter.type)}}{{#if query}}&{{else}}?{{/if}}type={{currentFilter.type}}{{/if}}" class="tl-btn tl-btn-sm {{#if (eq currentFilter.status 'all')}}tl-btn-dark{{else}}tl-btn-subtle{{/if}}">
-          All Documents ({{stats.total}})
+          {{#if isManufacturerMineView}}All My Docs{{else}}All Documents{{/if}} ({{stats.total}})
         </a>
         <a href="/safety/documents?status=pending{{#if query}}&q={{urlEncode query}}{{/if}}{{#if (and (ne currentFilter.type 'all') currentFilter.type)}}&type={{currentFilter.type}}{{/if}}" class="tl-btn tl-btn-sm {{#if (eq currentFilter.status 'pending')}}bg-amber-600 border-amber-600 text-white hover:bg-amber-700{{else}}tl-btn-subtle{{/if}}">
           Pending Verification ({{stats.pending}})
@@ -297,7 +362,7 @@
   </div>
 
   <!-- Pagination Navigation Bar -->
-  {{> _pagination baseUrl="/safety/documents?" itemName="total documents"}}
+  {{> _pagination baseUrl=paginationBaseUrl itemName="total documents"}}
 
   <!-- Regulatory Notice -->
   <div class="text-xs text-slate-500 flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3.5 rounded-lg bg-slate-50 border border-slate-200">

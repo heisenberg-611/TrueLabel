@@ -54,6 +54,8 @@ describe('score-presentation.helper', () => {
     it('maps known food categories to custom SVG paths', () => {
       expect(mapCategoryIcon('Dairy & Plant Milks')).toBe('/images/icons/dairy.svg');
       expect(mapCategoryIcon('Beverages')).toBe('/images/icons/beverages.svg');
+      expect(mapCategoryIcon('Bakery & Bread')).toBe('/images/icons/bakery.svg');
+      expect(mapCategoryIcon('Cereals & Breakfast')).toBe('/images/icons/grains.svg');
       expect(mapCategoryIcon('Grains & Bakery')).toBe('/images/icons/grains.svg');
       expect(mapCategoryIcon('Snacks')).toBe('/images/icons/snacks.svg');
       expect(mapCategoryIcon('Condiments')).toBe('/images/icons/additives.svg');

@@ -41,38 +41,65 @@ export class SafetyDocumentController {
     @Query('uploaded') uploaded?: string,
     @Query('reviewed') reviewed?: string,
     @Query('error') error?: string,
+    @Query('scope') scope?: 'mine' | 'public',
   ) {
     const user = req.session?.user;
     const qDto = queryDto || {};
     const requestedStatus = qDto.status || status;
     const requestedType = qDto.type || documentType;
+    const requestedScope = qDto.scope || scope;
     let effectiveStatus = requestedStatus || undefined;
     let effectiveManufacturerId: number | undefined = undefined;
+    let docScope: 'mine' | 'public' | 'all' = 'public';
 
-    // RBAC Data Privacy Filtering:
-    // 1. Guests and Consumers can only access approved accreditations
+    // RBAC Data Privacy & Scope Filtering:
+    // 1. Guests and Consumers can only access approved accreditations in the public registry
     if (!user || user.role === 'consumer') {
       effectiveStatus = 'approved';
+      docScope = 'public';
     } else if (user.role === 'manufacturer') {
-      // 2. Manufacturers can view all approved documents, but only their own pending/rejected items
-      if (effectiveStatus && effectiveStatus !== 'approved') {
+      // 2. Manufacturers default to their own company's safety documents ('mine'),
+      //    and can explicitly switch to the public verified registry ('public') for approved docs only.
+      if (requestedScope === 'public') {
+        docScope = 'public';
+        effectiveStatus = 'approved';
+        effectiveManufacturerId = undefined;
+      } else {
+        docScope = 'mine';
         effectiveManufacturerId = user.id;
       }
+    } else {
+      // 3. Inspectors and Admins can view all documents unconstrained
+      docScope = 'all';
     }
-    // 3. Inspectors and Admins can view all documents unconstrained
 
-    const paginated = await this.documentService.getDocumentsPaginated({
-      q: qDto.q,
-      status: effectiveStatus,
-      documentType: requestedType || undefined,
-      manufacturerId: effectiveManufacturerId,
-      page: qDto.page ? Number(qDto.page) : 1,
-      limit: qDto.limit ? Number(qDto.limit) : 9,
-    });
-    const stats = await this.documentService.getStatistics();
+    const isManufacturer = user?.role === 'manufacturer';
+    const isManufacturerMineView = isManufacturer && docScope === 'mine';
+    const isManufacturerPublicView = isManufacturer && docScope === 'public';
+    const isPublicRegistryView = docScope === 'public';
+
+    const [paginated, scopedStats, globalStats] = await Promise.all([
+      this.documentService.getDocumentsPaginated({
+        q: qDto.q,
+        status: effectiveStatus,
+        documentType: requestedType || undefined,
+        manufacturerId: effectiveManufacturerId,
+        page: qDto.page ? Number(qDto.page) : 1,
+        limit: qDto.limit ? Number(qDto.limit) : 9,
+      }),
+      isManufacturer
+        ? this.documentService.getStatistics(user.id)
+        : Promise.resolve(null),
+      this.documentService.getStatistics(),
+    ]);
+
+    const myStats = isManufacturer ? scopedStats : null;
+    const stats = isManufacturerMineView && myStats ? myStats : globalStats;
 
     return {
-      title: 'Food Safety Documents & Verified Accreditations — TrueLabel',
+      title: isManufacturerMineView
+        ? 'My Company Safety Documents — TrueLabel'
+        : 'Food Safety Documents & Verified Accreditations — TrueLabel',
       activeNav: 'documents',
       documents: paginated.items,
       total: paginated.total,
@@ -81,6 +108,15 @@ export class SafetyDocumentController {
       limit: paginated.limit,
       query: qDto.q || '',
       stats,
+      myStats,
+      publicStats: globalStats,
+      docScope,
+      isManufacturerMineView,
+      isManufacturerPublicView,
+      isPublicRegistryView,
+      paginationBaseUrl: isManufacturerPublicView
+        ? '/safety/documents?scope=public&'
+        : '/safety/documents?',
       currentFilter: { status: effectiveStatus || 'all', type: requestedType || 'all' },
       user,
       uploaded: uploaded === 'true',

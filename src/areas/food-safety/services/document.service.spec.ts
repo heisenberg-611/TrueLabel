@@ -429,6 +429,23 @@ describe('DocumentService (Unit Tests)', () => {
       expect(stats.approved).toBe(1);
       expect(stats.rejected).toBe(1);
     });
+
+    it('should scope statistics query when manufacturerId is provided', async () => {
+      const docs: FoodSafetyDocument[] = [
+        { ...mockDocument, id: 10, manufacturerId: 2, status: 'approved' },
+      ];
+      docRepo.find.mockResolvedValue(docs);
+
+      const stats = await service.getStatistics(2);
+
+      expect(docRepo.find).toHaveBeenCalledWith({
+        where: { manufacturerId: 2 },
+        select: ['id', 'status', 'expiryDate'],
+      });
+      expect(stats.total).toBe(1);
+      expect(stats.approved).toBe(1);
+      expect(stats.pending).toBe(0);
+    });
   });
 
   describe('getSampleLicences', () => {
@@ -446,6 +463,24 @@ describe('DocumentService (Unit Tests)', () => {
         order: { id: 'ASC' },
       });
       expect(result).toEqual(licences);
+    });
+  });
+
+  describe('findLicenceForCompany', () => {
+    it('should match a manufacturer licence by company name without falling back to another company', async () => {
+      const aarongLicence: ManufacturerLicence = {
+        ...mockLicence,
+        id: 2,
+        licenceNumber: 'BSTI-DAIRY-2024-0091',
+        companyName: 'PureHarvest & Aarong Dairy',
+      };
+      licenceRepo.find.mockResolvedValue([mockLicence, aarongLicence]);
+
+      const matched = await service.findLicenceForCompany('PureHarvest & Aarong Dairy');
+      expect(matched?.licenceNumber).toBe('BSTI-DAIRY-2024-0091');
+
+      const unmatched = await service.findLicenceForCompany('Unknown Brand Ltd.');
+      expect(unmatched).toBeNull();
     });
   });
 });

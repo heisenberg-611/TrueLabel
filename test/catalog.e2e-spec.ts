@@ -44,6 +44,8 @@ describe('Food Catalog, Ingredient Analysis & Food Comparison (E2E Integration T
     expect(response.text).toContain('Every ingredient decoded');
     expect(response.text).toContain('Food Quality Formula');
     expect(response.text).toContain('Verify Manufacturer Accreditation Live');
+    expect(response.text).toContain('/images/icons/bakery.svg');
+    expect(response.text).toContain('/images/icons/grains.svg');
   });
 
   it('GET /catalog should return 200 OK and render food catalog page', async () => {

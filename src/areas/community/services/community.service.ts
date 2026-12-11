@@ -757,6 +757,34 @@ export class CommunityService {
   }
 
   // Feature N5: Verified inspector queue of unresolved questions awaiting expert reply
+  async countOpenExpertQuestions(): Promise<number> {
+    return this.posts
+      .createQueryBuilder('p')
+      .where('p.visibility = :visibility AND p.kind = :kind AND p.resolved = :resolved', {
+        visibility: 'visible',
+        kind: 'question',
+        resolved: false,
+      })
+      .andWhere((sub) => {
+        const sq = sub
+          .subQuery()
+          .select('1')
+          .from(PostComment, 'c')
+          .innerJoin('c.author', 'u')
+          .where('c.postId = p.id AND c.visibility = :cVis AND u.role = :expRole AND u.isVerified = :expVer')
+          .getQuery();
+        return `NOT EXISTS ${sq}`;
+      })
+      .setParameters({ cVis: 'visible', expRole: 'inspector', expVer: true })
+      .getCount();
+  }
+
+  // Feature F12: Count pending content moderation flags for admin overview
+  async countPendingFlags(): Promise<number> {
+    return this.flags.count({ where: { status: 'pending' } });
+  }
+
+  // Feature N5: Verified inspector queue of unresolved questions awaiting expert reply
   async expertQueue(session: SessionUser, rawPage = 1, rawLimit = 10) {
     const user = await this.member(session);
     if (!isExpert(user)) {
