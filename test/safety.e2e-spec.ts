@@ -57,4 +57,74 @@ describe('Food Safety & Licences (E2E Integration Test - F06)', () => {
     expect(response.text).toContain('OatLand Organics Ltd.');
     expect(response.text).toContain('Bangladesh Standards and Testing Institution');
   });
+
+  it('GET / when logged in as manufacturer should render full manufacturer homepage dashboard info', async () => {
+    const mfgAgent = request.agent(app.getHttpServer());
+    await mfgAgent.get('/auth/switch-role/manufacturer').expect(302);
+
+    const response = await mfgAgent.get('/').expect(200);
+
+    expect(response.text).toContain('Manufacturer Enterprise Terminal');
+    expect(response.text).toContain('PureHarvest &amp; Aarong Dairy');
+    expect(response.text).toContain('Compliance Approved');
+    expect(response.text).toContain('BSTI-DAIRY-2024-0091');
+    expect(response.text).toContain('Submitted Certs:');
+    expect(response.text).toContain('Avg Quality Score:');
+    expect(response.text).toContain('/dashboard/manufacturer');
+    expect(response.text).toContain('Manufacturer Console');
+    expect(response.text).toContain('Register Product');
+    expect(response.text).toContain('Upload Cert');
+    expect(response.text).toContain('Register Batch');
+    expect(response.text).not.toContain('My allergen profile');
+  });
+
+  it('GET /safety/documents for manufacturer should separate My Company Documents from Public Verified Registry', async () => {
+    const mfgAgent = request.agent(app.getHttpServer());
+    await mfgAgent.get('/auth/switch-role/manufacturer').expect(302);
+
+    const mineRes = await mfgAgent.get('/safety/documents').expect(200);
+    expect(mineRes.text).toContain('My Enterprise Compliance Docs');
+    expect(mineRes.text).toContain('My Company Documents');
+    expect(mineRes.text).toContain('Public Verified Registry');
+    expect(mineRes.text).toContain('PureHarvest &amp; Aarong Dairy');
+    expect(mineRes.text).not.toContain('Kiwa Sweden Organic Control Body');
+
+    const mineApprovedRes = await mfgAgent
+      .get('/safety/documents?status=approved')
+      .expect(200);
+    expect(mineApprovedRes.text).toContain('My Enterprise Compliance Docs');
+    expect(mineApprovedRes.text).not.toContain('Kiwa Sweden Organic Control Body');
+
+    const publicRes = await mfgAgent
+      .get('/safety/documents?scope=public')
+      .expect(200);
+    expect(publicRes.text).toContain('Official Food Safety Registry');
+    expect(publicRes.text).toContain('Kiwa Sweden Organic Control Body');
+  });
+
+  it('GET / when logged in as inspector or admin should render full homepage governance & audit telemetry', async () => {
+    const inspectorAgent = request.agent(app.getHttpServer());
+    await inspectorAgent.get('/auth/switch-role/inspector').expect(302);
+
+    const inspRes = await inspectorAgent.get('/').expect(200);
+    expect(inspRes.text).toContain('Official Food Safety Inspection Terminal');
+    expect(inspRes.text).toContain('/dashboard/inspector');
+    expect(inspRes.text).toContain('Inspector Console');
+    expect(inspRes.text).toContain('Audit Queue');
+    expect(inspRes.text).toContain('/community/reports/queue');
+    expect(inspRes.text).toContain('/community/expert-queue');
+    expect(inspRes.text).not.toContain('My allergen profile');
+
+    const adminAgent = request.agent(app.getHttpServer());
+    await adminAgent.get('/auth/switch-role/admin').expect(302);
+
+    const adminRes = await adminAgent.get('/').expect(200);
+    expect(adminRes.text).toContain('Platform Governance Terminal');
+    expect(adminRes.text).toContain('Root Governance');
+    expect(adminRes.text).toContain('/dashboard/admin');
+    expect(adminRes.text).toContain('Admin Console');
+    expect(adminRes.text).toContain('Food Rules (');
+    expect(adminRes.text).toContain('Users:');
+    expect(adminRes.text).toContain('/community/reports/queue');
+  });
 });

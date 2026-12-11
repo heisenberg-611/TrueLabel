@@ -17,6 +17,10 @@ export class QueryDocumentsDto {
   type?: DocumentType;
 
   @IsOptional()
+  @IsString()
+  scope?: 'mine' | 'public';
+
+  @IsOptional()
   @Type(() => Number)
   @IsNumber()
   page?: number = 1;

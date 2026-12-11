@@ -58,35 +58,120 @@
 
   {{#if (eq user.role "manufacturer")}}
     <!-- Manufacturer Persona Panel -->
-    <div class="p-6 rounded-2xl bg-gradient-to-r from-emerald-50/80 via-white to-slate-50 border border-emerald-200 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-      <div class="space-y-2">
-        <div class="flex items-center gap-2">
-          <span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase tracking-wider bg-emerald-100 text-emerald-900 border border-emerald-300">
+    <div class="p-6 rounded-2xl bg-gradient-to-r from-emerald-50/80 via-white to-slate-50 dark:from-emerald-950/40 dark:via-slate-900 dark:to-slate-900 border border-emerald-200 dark:border-emerald-800/70 shadow-sm flex flex-col xl:flex-row items-start xl:items-center justify-between gap-6">
+      <div class="space-y-2.5 flex-1 min-w-0">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase tracking-wider bg-emerald-100 dark:bg-emerald-950/70 text-emerald-900 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
             Manufacturer Enterprise Terminal
           </span>
-          <span class="text-xs text-slate-500 font-medium font-mono">Org ID: #{{user.id}}</span>
+          <span class="text-xs text-slate-500 dark:text-slate-400 font-medium font-mono">Org ID: #{{user.id}}</span>
+          {{#if roleInsights.manufacturerHasApprovedDoc}}
+            <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+              &#10003; Compliance Approved
+            </span>
+          {{else}}
+            <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+              Accreditation Pending
+            </span>
+          {{/if}}
         </div>
-        <h2 class="text-xl font-extrabold text-slate-950 tracking-tight">
+        <h2 class="text-xl font-extrabold text-slate-950 dark:text-white tracking-tight">
           Welcome back, {{user.name}}
         </h2>
-        <p class="text-xs text-slate-600 max-w-xl">
-          Manage your enterprise packaged foods, submit official laboratory analysis test reports, and link verified trade licences to maintain a certified compliance standing.
-        </p>
+        <div class="flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-300 pt-0.5">
+          {{#if roleInsights.manufacturerLicence}}
+            <a
+              href="/safety/licence/verify?licenceNumber={{urlEncode roleInsights.manufacturerLicence.licenceNumber}}"
+              class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md font-mono text-[11px] font-bold border transition-colors {{#if (eq roleInsights.manufacturerLicence.status 'valid')}}bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100{{else}}bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800 hover:bg-amber-100{{/if}}"
+              title="Verify statutory licence {{roleInsights.manufacturerLicence.licenceNumber}}"
+            >
+              <span class="w-1.5 h-1.5 rounded-full {{#if (eq roleInsights.manufacturerLicence.status 'valid')}}bg-emerald-600{{else}}bg-amber-600{{/if}}"></span>
+              <span>Licence: {{roleInsights.manufacturerLicence.licenceNumber}} ({{roleInsights.manufacturerLicence.authority}} &middot; {{roleInsights.manufacturerLicence.status}})</span>
+            </a>
+          {{else}}
+            <a
+              href="/safety/licence/verify"
+              class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
+            >
+              No statutory licence matched &middot; Verify Licence
+            </a>
+          {{/if}}
+
+          <span class="text-slate-300 dark:text-slate-600">|</span>
+          <span class="font-semibold text-slate-700 dark:text-slate-200">
+            Submitted Certs: <span class="font-mono font-bold">{{roleInsights.manufacturerDocsCount}}</span>
+          </span>
+
+          {{#if roleInsights.manufacturerAvgScore}}
+            <span class="text-slate-300 dark:text-slate-600">|</span>
+            <span class="font-semibold text-slate-700 dark:text-slate-200">
+              Avg Quality Score: <span class="font-mono font-bold text-emerald-700 dark:text-emerald-400">{{roleInsights.manufacturerAvgScore}}/100</span>
+            </span>
+          {{/if}}
+
+          {{#if (gt roleInsights.manufacturerRejectedDocsCount 0)}}
+            <a
+              href="/safety/documents?status=rejected"
+              class="px-2 py-0.5 rounded text-[11px] font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800 hover:bg-rose-200 transition-colors"
+            >
+              {{roleInsights.manufacturerRejectedDocsCount}} Rejected
+            </a>
+          {{/if}}
+
+          {{#if (gt roleInsights.manufacturerExpiringDocsCount 0)}}
+            <a
+              href="/safety/documents"
+              class="px-2 py-0.5 rounded text-[11px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 hover:bg-amber-200 transition-colors"
+            >
+              {{roleInsights.manufacturerExpiringDocsCount}} Expiring Soon
+            </a>
+          {{/if}}
+
+          {{#if (gt roleInsights.manufacturerBannedProductsCount 0)}}
+            <a
+              href="/dashboard/manufacturer"
+              class="px-2 py-0.5 rounded text-[11px] font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800 hover:bg-rose-200 transition-colors"
+            >
+              {{roleInsights.manufacturerBannedProductsCount}} Quarantined
+            </a>
+          {{/if}}
+        </div>
       </div>
 
-      <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full md:w-auto">
-        <div class="p-3 bg-white rounded-xl border border-slate-200 text-xs text-center px-4">
-          <div class="font-mono text-lg font-black text-emerald-700">{{roleInsights.manufacturerDocsCount}}</div>
-          <div class="text-[10px] uppercase font-bold text-slate-500">Submitted Certs</div>
+      <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full xl:w-auto shrink-0">
+        <div class="grid grid-cols-2 sm:flex items-center p-1.5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 text-xs">
+          <a href="/dashboard/manufacturer" class="text-center px-3 py-1.5 rounded-lg border-r border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors cursor-pointer" title="{{roleInsights.manufacturerActiveProductsCount}} active of {{roleInsights.manufacturerProductsCount}} registered products">
+            <div class="font-mono text-lg font-black text-slate-900 dark:text-white">{{roleInsights.manufacturerProductsCount}}</div>
+            <div class="text-[10px] uppercase font-bold text-slate-600 dark:text-slate-300">Products</div>
+          </a>
+          <a href="/safety/documents?status=approved" class="text-center px-3 py-1.5 rounded-lg sm:border-r border-slate-100 dark:border-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors cursor-pointer" title="View approved compliance certificates">
+            <div class="font-mono text-lg font-black text-emerald-700 dark:text-emerald-400">{{roleInsights.manufacturerApprovedDocsCount}}</div>
+            <div class="text-[10px] uppercase font-bold text-slate-600 dark:text-slate-300">Approved</div>
+          </a>
+          <a href="/safety/documents?status=pending" class="text-center px-3 py-1.5 rounded-lg border-r border-slate-100 dark:border-slate-800 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors cursor-pointer" title="View your pending audit certificates">
+            <div class="font-mono text-lg font-black {{#if (gt roleInsights.manufacturerPendingDocsCount 0)}}text-amber-700 dark:text-amber-400{{else}}text-slate-700 dark:text-slate-300{{/if}}">{{roleInsights.manufacturerPendingDocsCount}}</div>
+            <div class="text-[10px] uppercase font-bold text-slate-600 dark:text-slate-300">Pending</div>
+          </a>
+          <a href="/safety/batches" class="text-center px-3 py-1.5 rounded-lg hover:bg-teal-50 dark:hover:bg-teal-950/40 transition-colors cursor-pointer" title="View your registered production batches">
+            <div class="font-mono text-lg font-black text-teal-700 dark:text-teal-400">{{roleInsights.manufacturerBatchesCount}}</div>
+            <div class="text-[10px] uppercase font-bold text-slate-600 dark:text-slate-300">Batches</div>
+          </a>
         </div>
-        <div class="flex flex-col gap-2">
+        <div class="grid grid-cols-2 gap-2">
+          <a href="/dashboard/manufacturer" class="tl-btn tl-btn-dark">
+            Manufacturer Console
+          </a>
           <a href="/catalog/manage/create" class="tl-btn tl-btn-primary">
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
-            <span>Register New Product</span>
+            <span>Register Product</span>
           </a>
           <a href="/safety/documents/upload" class="tl-btn tl-btn-secondary border-emerald-700 text-emerald-800 dark:border-emerald-600 dark:text-emerald-300">
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
-            <span>Upload Compliance Doc</span>
+            <span>Upload Cert</span>
+          </a>
+          <a href="/safety/batches/register" class="tl-btn tl-btn-secondary">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
+            <span>Register Batch</span>
           </a>
         </div>
       </div>
@@ -95,75 +180,193 @@
 
   {{#if (eq user.role "inspector")}}
     <!-- Inspector Persona Panel -->
-    <div class="p-6 rounded-2xl bg-gradient-to-r from-amber-50/80 via-white to-slate-50 border border-amber-200 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-      <div class="space-y-2">
-        <div class="flex items-center gap-2">
-          <span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase tracking-wider bg-amber-100 text-amber-900 border border-amber-300">
+    <div class="p-6 rounded-2xl bg-gradient-to-r from-amber-50/80 via-white to-slate-50 dark:from-amber-950/40 dark:via-slate-900 dark:to-slate-900 border border-amber-200 dark:border-amber-800/70 shadow-sm flex flex-col xl:flex-row items-start xl:items-center justify-between gap-6">
+      <div class="space-y-2.5 flex-1 min-w-0">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase tracking-wider bg-amber-100 dark:bg-amber-950/70 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-800">
             Official Food Safety Inspection Terminal
           </span>
-          <span class="text-xs text-slate-500 font-medium font-mono">Regulator ID: #{{user.id}}</span>
+          <span class="text-xs text-slate-500 dark:text-slate-400 font-medium font-mono">Regulator ID: #{{user.id}}</span>
+          {{#if (gt stats.pendingDocs 0)}}
+            <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+              {{stats.pendingDocs}} Pending Audits
+            </span>
+          {{else}}
+            <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+              &#10003; Audit Queue Clear
+            </span>
+          {{/if}}
         </div>
-        <h2 class="text-xl font-extrabold text-slate-950 tracking-tight">
-          {{user.name}} · Regulatory Inspector (BFSA / BSTI)
+        <h2 class="text-xl font-extrabold text-slate-950 dark:text-white tracking-tight">
+          {{user.name}} &middot; Regulatory Inspector (BFSA / BSTI)
         </h2>
-        <p class="text-xs text-slate-600 max-w-xl">
-          Authorized food safety oversight terminal. Audit manufacturer compliance documents, review lab tests, and issue official approvals or rejections with mandatory audit notes.
-        </p>
+        <div class="flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-300 pt-0.5">
+          <span class="font-semibold text-slate-700 dark:text-slate-200">
+            Registry Docs: <span class="font-mono font-bold">{{stats.documents}}</span>
+          </span>
+          <span class="text-slate-300 dark:text-slate-600">|</span>
+          <a href="/safety/documents?status=rejected" class="font-semibold text-slate-700 dark:text-slate-200 hover:underline">
+            Rejected: <span class="font-mono font-bold text-rose-700 dark:text-rose-400">{{stats.rejectedDocs}}</span>
+          </a>
+
+          {{#if (gt stats.expiringDocs 0)}}
+            <a
+              href="/safety/documents"
+              class="px-2 py-0.5 rounded text-[11px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 hover:bg-amber-200 transition-colors"
+            >
+              {{stats.expiringDocs}} Expiring in 30d
+            </a>
+          {{/if}}
+
+          {{#if (gt roleInsights.inspectorOpenComplaintsCount 0)}}
+            <a
+              href="/community/reports/queue"
+              class="px-2 py-0.5 rounded text-[11px] font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800 hover:bg-rose-200 transition-colors"
+            >
+              {{roleInsights.inspectorOpenComplaintsCount}} Open Complaints
+            </a>
+          {{/if}}
+
+          {{#if (gt roleInsights.inspectorFlaggedBatchesCount 0)}}
+            <a
+              href="/safety/batches?status=recalled"
+              class="px-2 py-0.5 rounded text-[11px] font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800 hover:bg-rose-200 transition-colors"
+            >
+              {{roleInsights.inspectorFlaggedBatchesCount}} Flagged Batches
+            </a>
+          {{/if}}
+
+          {{#if (gt roleInsights.inspectorExpertQuestionsCount 0)}}
+            <a
+              href="/community/expert-queue"
+              class="px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-200 transition-colors"
+            >
+              {{roleInsights.inspectorExpertQuestionsCount}} Expert Q&amp;A
+            </a>
+          {{/if}}
+        </div>
       </div>
 
-      <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full md:w-auto">
-        <div class="flex items-center gap-3 p-3 bg-white rounded-xl border border-slate-200 text-xs">
-          <div class="text-center px-3 border-r border-slate-100">
-            <div class="font-mono text-lg font-black text-amber-700">{{stats.pendingDocs}}</div>
-            <div class="text-[10px] uppercase font-bold text-slate-500">Pending Review</div>
-          </div>
-          <div class="text-center px-3">
-            <div class="font-mono text-lg font-black text-emerald-700">{{stats.approvedDocs}}</div>
-            <div class="text-[10px] uppercase font-bold text-slate-500">Approved</div>
-          </div>
+      <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full xl:w-auto shrink-0">
+        <div class="grid grid-cols-2 sm:flex items-center p-1.5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 text-xs">
+          <a href="/safety/documents?status=pending" class="text-center px-3 py-1.5 rounded-lg border-r border-slate-100 dark:border-slate-800 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors cursor-pointer" title="Review pending compliance documents">
+            <div class="font-mono text-lg font-black text-amber-700 dark:text-amber-400">{{stats.pendingDocs}}</div>
+            <div class="text-[10px] uppercase font-bold text-slate-600 dark:text-slate-300">Pending</div>
+          </a>
+          <a href="/safety/documents?status=approved" class="text-center px-3 py-1.5 rounded-lg sm:border-r border-slate-100 dark:border-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors cursor-pointer" title="View approved safety documents">
+            <div class="font-mono text-lg font-black text-emerald-700 dark:text-emerald-400">{{stats.approvedDocs}}</div>
+            <div class="text-[10px] uppercase font-bold text-slate-600 dark:text-slate-300">Approved</div>
+          </a>
+          <a href="/community/reports/queue" class="text-center px-3 py-1.5 rounded-lg border-r border-slate-100 dark:border-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer" title="Inspect open consumer food safety complaints">
+            <div class="font-mono text-lg font-black {{#if (gt roleInsights.inspectorOpenComplaintsCount 0)}}text-rose-700 dark:text-rose-400{{else}}text-slate-700 dark:text-slate-300{{/if}}">{{roleInsights.inspectorOpenComplaintsCount}}</div>
+            <div class="text-[10px] uppercase font-bold text-slate-600 dark:text-slate-300">Complaints</div>
+          </a>
+          <a href="/safety/documents" class="text-center px-3 py-1.5 rounded-lg hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors cursor-pointer" title="Documents expiring within 30 days">
+            <div class="font-mono text-lg font-black text-slate-900 dark:text-white">{{stats.expiringDocs}}</div>
+            <div class="text-[10px] uppercase font-bold text-slate-600 dark:text-slate-300">Expiring</div>
+          </a>
         </div>
-        <a href="/safety/documents?status=pending" class="tl-btn bg-amber-600 border-amber-600 hover:bg-amber-700 hover:border-amber-700 text-white shadow-sm">
-          Open Audit Queue ({{stats.pendingDocs}})
-        </a>
+        <div class="grid grid-cols-2 gap-2">
+          <a href="/dashboard/inspector" class="tl-btn tl-btn-dark">
+            Inspector Console
+          </a>
+          <a href="/safety/documents?status=pending" class="tl-btn bg-amber-600 border-amber-600 hover:bg-amber-700 hover:border-amber-700 text-white shadow-sm">
+            Audit Queue ({{stats.pendingDocs}})
+          </a>
+          <a href="/community/reports/queue" class="tl-btn tl-btn-danger-soft">
+            Complaints ({{roleInsights.inspectorOpenComplaintsCount}})
+          </a>
+          <a href="/community/expert-queue" class="tl-btn tl-btn-secondary">
+            Expert Q&amp;A ({{roleInsights.inspectorExpertQuestionsCount}})
+          </a>
+        </div>
       </div>
     </div>
   {{/if}}
 
   {{#if (eq user.role "admin")}}
     <!-- Admin Persona Panel -->
-    <div class="p-6 rounded-2xl bg-gradient-to-r from-slate-100/90 via-white to-slate-50 border border-slate-300 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-      <div class="space-y-2">
-        <div class="flex items-center gap-2">
-          <span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase tracking-wider bg-slate-900 text-white border border-slate-900">
+    <div class="p-6 rounded-2xl bg-gradient-to-r from-slate-100/90 via-white to-slate-50 dark:from-slate-900 dark:via-slate-900 dark:to-slate-800/80 border border-slate-300 dark:border-slate-700 shadow-sm flex flex-col xl:flex-row items-start xl:items-center justify-between gap-6">
+      <div class="space-y-2.5 flex-1 min-w-0">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase tracking-wider bg-slate-900 dark:bg-slate-800 text-white border border-slate-900 dark:border-slate-700">
             Platform Governance Terminal
           </span>
-          <span class="text-xs text-slate-500 font-medium font-mono">Admin ID: #{{user.id}}</span>
+          <span class="text-xs text-slate-500 dark:text-slate-400 font-medium font-mono">Admin ID: #{{user.id}}</span>
+          <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+            Root Governance
+          </span>
         </div>
-        <h2 class="text-xl font-extrabold text-slate-950 tracking-tight">
-          {{user.name}} · Platform Administrator
+        <h2 class="text-xl font-extrabold text-slate-950 dark:text-white tracking-tight">
+          {{user.name}} &middot; Platform Administrator
         </h2>
-        <p class="text-xs text-slate-600 max-w-xl">
-          Complete administrative control over user identity governance, catalog transparency records, ingredient rule base, quality scoring weights, regulatory audit review queues, and system parameters.
-        </p>
+        <div class="flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-300 pt-0.5">
+          <a href="/dashboard/admin" class="font-semibold text-slate-700 dark:text-slate-200 hover:underline">
+            Users: <span class="font-mono font-bold">{{roleInsights.adminUsersCount}}</span>
+          </a>
+          <span class="text-slate-300 dark:text-slate-600">|</span>
+          <a href="/admin/rules" class="font-semibold text-slate-700 dark:text-slate-200 hover:underline">
+            Food Rules: <span class="font-mono font-bold text-indigo-700 dark:text-indigo-400">{{roleInsights.adminActiveRulesCount}}</span> active
+          </a>
+          <span class="text-slate-300 dark:text-slate-600">|</span>
+          <a href="/dashboard/admin?tab=catalog" class="font-semibold text-slate-700 dark:text-slate-200 hover:underline">
+            Catalog: <span class="font-mono font-bold text-emerald-700 dark:text-emerald-400">{{stats.products}}</span> active
+          </a>
+
+          {{#if (gt roleInsights.adminBannedProductsCount 0)}}
+            <a
+              href="/dashboard/admin?tab=catalog&productStatus=banned"
+              class="px-2 py-0.5 rounded text-[11px] font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800 hover:bg-rose-200 transition-colors"
+            >
+              {{roleInsights.adminBannedProductsCount}} Banned Foods
+            </a>
+          {{/if}}
+
+          {{#if (gt roleInsights.adminOpenComplaintsCount 0)}}
+            <a
+              href="/community/reports/queue"
+              class="px-2 py-0.5 rounded text-[11px] font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800 hover:bg-rose-200 transition-colors"
+            >
+              {{roleInsights.adminOpenComplaintsCount}} Open Complaints
+            </a>
+          {{/if}}
+
+          {{#if (gt roleInsights.adminPendingFlagsCount 0)}}
+            <a
+              href="/community/content-flags"
+              class="px-2 py-0.5 rounded text-[11px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 hover:bg-amber-200 transition-colors"
+            >
+              {{roleInsights.adminPendingFlagsCount}} Content Flags
+            </a>
+          {{/if}}
+        </div>
       </div>
 
-      <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full md:w-auto">
-        <div class="flex items-center gap-3 p-3 bg-white rounded-xl border border-slate-200 text-xs">
-          <div class="text-center px-3 border-r border-slate-100">
-            <div class="font-mono text-lg font-black text-slate-900">{{stats.products}}</div>
-            <div class="text-[10px] uppercase font-bold text-slate-500">Catalog Foods</div>
-          </div>
-          <div class="text-center px-3">
-            <div class="font-mono text-lg font-black text-amber-700">{{stats.pendingDocs}}</div>
-            <div class="text-[10px] uppercase font-bold text-slate-500">Pending Audits</div>
-          </div>
+      <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full xl:w-auto shrink-0">
+        <div class="grid grid-cols-2 sm:flex items-center p-1.5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 text-xs">
+          <a href="/dashboard/admin" class="text-center px-3 py-1.5 rounded-lg border-r border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors cursor-pointer" title="Manage registered platform user accounts">
+            <div class="font-mono text-lg font-black text-slate-900 dark:text-white">{{roleInsights.adminUsersCount}}</div>
+            <div class="text-[10px] uppercase font-bold text-slate-600 dark:text-slate-300">Users</div>
+          </a>
+          <a href="/dashboard/admin?tab=catalog" class="text-center px-3 py-1.5 rounded-lg sm:border-r border-slate-100 dark:border-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors cursor-pointer" title="View active catalog food products">
+            <div class="font-mono text-lg font-black text-emerald-700 dark:text-emerald-400">{{stats.products}}</div>
+            <div class="text-[10px] uppercase font-bold text-slate-600 dark:text-slate-300">Catalog</div>
+          </a>
+          <a href="/safety/documents?status=pending" class="text-center px-3 py-1.5 rounded-lg border-r border-slate-100 dark:border-slate-800 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors cursor-pointer" title="Review pending compliance audits">
+            <div class="font-mono text-lg font-black text-amber-700 dark:text-amber-400">{{stats.pendingDocs}}</div>
+            <div class="text-[10px] uppercase font-bold text-slate-600 dark:text-slate-300">Audits</div>
+          </a>
+          <a href="/community/reports/queue" class="text-center px-3 py-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer" title="Open consumer complaint queue">
+            <div class="font-mono text-lg font-black {{#if (gt roleInsights.adminOpenComplaintsCount 0)}}text-rose-700 dark:text-rose-400{{else}}text-slate-700 dark:text-slate-300{{/if}}">{{roleInsights.adminOpenComplaintsCount}}</div>
+            <div class="text-[10px] uppercase font-bold text-slate-600 dark:text-slate-300">Complaints</div>
+          </a>
         </div>
-        <div class="flex flex-col sm:flex-row flex-wrap gap-2">
+        <div class="grid grid-cols-2 gap-2">
           <a href="/dashboard/admin" class="tl-btn tl-btn-dark">
             Admin Console
           </a>
           <a href="/admin/rules" class="tl-btn bg-indigo-700 border-indigo-700 hover:bg-indigo-800 text-white shadow-sm dark:bg-indigo-600 dark:border-indigo-600 dark:hover:bg-indigo-500">
-            Food Rules
+            Food Rules ({{roleInsights.adminActiveRulesCount}})
           </a>
           <a href="/admin/scoring" class="tl-btn tl-btn-primary">
             Score Weights
@@ -242,7 +445,7 @@
         <a href="/safety/licence/verify" class="tl-btn tl-btn-secondary tl-btn-pill px-5">
           Verify licence
         </a>
-        {{#if user}}
+        {{#if (or (eq user.role "consumer") (eq user.role "admin"))}}
           <a href="/personal/profile" class="tl-btn tl-btn-emerald-soft tl-btn-pill px-5">
             My allergen profile
           </a>

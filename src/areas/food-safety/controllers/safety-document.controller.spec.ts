@@ -143,6 +143,44 @@ describe('SafetyDocumentController (Unit Tests)', () => {
           manufacturerId: 10,
         }),
       );
+      expect(documentService.getStatistics).toHaveBeenCalledWith(10);
+    });
+
+    it('should default manufacturers to their own company documents even for all/approved views and separate public registry via scope=public', async () => {
+      const req: any = { session: { user: { id: 10, role: 'manufacturer', name: 'OatLand Organics Ltd.' } } };
+
+      const mineAll = await controller.getDocuments(req);
+      expect(mineAll.isManufacturerMineView).toBe(true);
+      expect(mineAll.isManufacturerPublicView).toBe(false);
+      expect(documentService.getDocumentsPaginated).toHaveBeenCalledWith(
+        expect.objectContaining({
+          status: undefined,
+          manufacturerId: 10,
+        }),
+      );
+      expect(documentService.getStatistics).toHaveBeenCalledWith(10);
+
+      await controller.getDocuments(req, undefined, 'approved');
+      expect(documentService.getDocumentsPaginated).toHaveBeenCalledWith(
+        expect.objectContaining({
+          status: 'approved',
+          manufacturerId: 10,
+        }),
+      );
+
+      const publicView = await controller.getDocuments(
+        req,
+        { scope: 'public' },
+        'pending' as any,
+      );
+      expect(publicView.isManufacturerMineView).toBe(false);
+      expect(publicView.isManufacturerPublicView).toBe(true);
+      expect(documentService.getDocumentsPaginated).toHaveBeenCalledWith(
+        expect.objectContaining({
+          status: 'approved',
+          manufacturerId: undefined,
+        }),
+      );
     });
   });
 

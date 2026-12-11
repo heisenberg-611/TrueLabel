@@ -217,6 +217,7 @@ export class AppCacheService implements OnModuleDestroy {
   async handleDocumentChanged(_payload: DocumentChangedEvent): Promise<void> {
     await Promise.all([
       this.del('safety:stats'),
+      this.delByPrefix('safety:stats:'),
       this.del('home:summary'),
       this.delByPrefix('product:dossier:'),
     ]);
