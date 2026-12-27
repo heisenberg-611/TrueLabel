@@ -105,7 +105,8 @@ describe('Sprint 3 Member A: F21 Formulation Versions & N6 Blog/Vlog (E2E)', () 
         .get('/blog/post/video-guide-scanning-barcodes-allergen-warnings')
         .expect(200);
       expect(videoRes.text).toContain('https://www.youtube-nocookie.com/embed/E8ALHdqVbfQ');
-      expect(videoRes.text).toContain('Related catalog foods');
+      expect(videoRes.text).toContain('Mentioned in this story');
+      expect(videoRes.text).toContain('/catalog/product/');
     });
 
     it('restricts /blog/admin to admin role only', async () => {
