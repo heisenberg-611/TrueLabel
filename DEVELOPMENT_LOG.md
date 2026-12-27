@@ -2008,3 +2008,17 @@
   - Unit tests: `npm test -- --no-coverage` -> **74/74 suites passed, 654/654 tests passed**.
   - Production build: `npm run build` (`tailwindcss` + `nest build`) -> **Passed (exit code 0)**.
   - Note: E2E suites require database reachability (`aws-0-ap-northeast-2.pooler.supabase.com` is unreachable in the offline sandbox).
+
+---
+
+### 2026-12-26 17:44:49 +06:00 — Sprint 4 Member C — F24 Food-label OCR
+
+**Scope:** Nusaiba Nusrat Zaman, Member C; F24 only. Official upstream base `8f018b5`; branch `F24-food-label-ocr-nusaiba` in CodeArtisanNNZ/TrueLabel, verified implementation `fd004df`. No changes to production data, no new F24 database tables/migrations, no merge or live deployment.
+
+- Implemented isolated authenticated FastAPI/pytesseract extraction pipeline (JPEG/PNG validation, bounded preprocessing, real word confidence aggregation, time and memory/concurrency limits, tests and reproducible setup).
+- Integrated thin Nest MVC controller, validation DTOs, service client, review-token confirmation, low-confidence/manual fallback, normalization and read-only existing F03 rule analysis. No writes to official catalog records or F04 score snapshots; no invented nutrient values.
+- Added responsive Handlebars upload/review/results, actual browser correction and fallback, no service-worker caching of private OCR path.
+- Fixed actual first-pass multipart cleanup error found by integration tests and misleading F03 safe adjective presentation found by browser QA; preserved F03 algorithms. Both conflicting nutrient rows and unresolved allergen statements surfaced.
+- Baseline 75 suites / 662 unit tests; final 88 suites / 734 tests passed, build/typecheck passed; Python 56 tests (Ruff checks passed), client 7 tests passed. Genuine F24 HTTP E2E 8/8 passed (clean confidence 81.31, blurred 47.29); full regression 55/57 with N6 related-foods and N3 HTTP 200/201 failures reproduced on unmodified upstream. Actual Chromium clean 93.71 / degraded 36.79, corrected and fallback flow passed; 5 upload and 5 result viewport sizes verified. Screenshots and test evidence in docs/sprint4.
+- F12/F14 original migration and SQL.js integration verified; production PostgreSQL application status unverified. Python/Tesseract academic exception eligibility and approved staging/private OCR deployment remain separate release gates. Default photo OCR OFF; manual entry works.
+- Bilingual documentation, exact file map with source lines, 65 viva Q/A, six Mermaid flows, demo checklist, code-quality review and AI-assisted work disclosure in `docs/sprint4/`. AI helped implement, test and document; contributor should review and independently explain the implementation before submission.
