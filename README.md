@@ -429,18 +429,6 @@ npm run test:e2e
 
 ---
 
-## F24 Food-label OCR (Member C, Sprint 4)
-
-Merged via PR #57 with **no new database tables or migrations**. The isolated Python **FastAPI + Tesseract** service lives in [`ocr-service/`](./ocr-service/) and performs text extraction only (no database, scoring, catalog writes, or external API calls).
-
-- **Setup & API:** [OCR service setup](./ocr-service/README.md) · [API documentation](./docs/sprint4/F24_API_DOCUMENTATION.md)
-- **Walkthrough & Viva:** [F24 File Map](./docs/sprint4/F24_FILE_MAP.md) · [Bilingual logic guide](./docs/sprint4/F24_LOGIC_EXPLANATION.md) · [Request flow](./docs/sprint4/F24_REQUEST_FLOW.md) · [65 viva questions](./docs/sprint4/F24_VIVA_PREPARATION.md)
-- **QA & Governance:** [Test evidence](./docs/sprint4/F24_TEST_REPORT.md) · [Code quality report](./docs/sprint4/F24_CODE_QUALITY_REPORT.md) · [Demo script](./docs/sprint4/F24_DEMO_SCRIPT.md) · [Screenshots](./docs/sprint4/screenshots/README.md) · [AI usage disclosure](./docs/sprint4/F24_AI_USAGE_DISCLOSURE.md)
-
-> Photo OCR stays `OCR_ENABLED=false` until faculty approval of the Python/Tesseract exception and private OCR service deployment are confirmed; manual label entry and read-only `F03` analysis work without it.
-
----
-
 ## Academic Context
 
 Developed as part of **CSE470 — Software Engineering** at **BRAC University (Group 7)**, strictly adhering to MVC architectural discipline, role-based access boundaries, and automated verification.
