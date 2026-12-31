@@ -22,7 +22,8 @@
   <img src="https://img.shields.io/badge/TypeORM-0.3-FE0803?style=flat-square" alt="TypeORM" />
   <img src="https://img.shields.io/badge/Handlebars-SSR-F0772B?style=flat-square&logo=handlebarsdotjs&logoColor=white" alt="Handlebars SSR" />
   <img src="https://img.shields.io/badge/Tailwind_CSS-Light%20%2F%20Dark-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white" alt="Tailwind CSS" />
-  <img src="https://img.shields.io/badge/Jest-75_unit_%2B_10_E2E_suites-C21325?style=flat-square&logo=jest&logoColor=white" alt="Jest Tests" />
+  <img src="https://img.shields.io/badge/Jest-88_unit_%2B_11_E2E_suites-C21325?style=flat-square&logo=jest&logoColor=white" alt="Jest Tests" />
+  <img src="https://img.shields.io/badge/OCR_Service-FastAPI_%2B_Tesseract-009688?style=flat-square&logo=fastapi&logoColor=white" alt="FastAPI OCR Service" />
 </p>
 
 <p>
@@ -52,7 +53,7 @@
 | **Live Platform** | [`truelabel-dhrubo.azurewebsites.net`](https://truelabel-dhrubo.azurewebsites.net/) | Live production deployment hosted on Azure |
 | **Food Catalog** | [`/catalog`](https://truelabel-dhrubo.azurewebsites.net/catalog) | Search packaged foods, inspect nutrition facts, and view 0–100 quality scores |
 | **Camera Barcode Scanner (OCR)** | [`/catalog/scan`](https://truelabel-dhrubo.azurewebsites.net/catalog/scan) | Public live camera & photo OCR barcode scanner opening food catalog dossiers |
-| **Food-label OCR (F24)** | `/catalog/label-ocr` (feature branch / local staging) | Consumer / manufacturer reviews label text before read-only F03 analysis; photo extraction disabled until faculty approval and private OCR service configuration |
+| **Food-label OCR (F24)** | [`/catalog/label-ocr`](https://truelabel-dhrubo.azurewebsites.net/catalog/label-ocr) | Consumer / manufacturer label text review & read-only F03 analysis (photo OCR off by default via `OCR_ENABLED=false`; manual entry active) |
 | **Food Comparison** | [`/catalog/compare`](https://truelabel-dhrubo.azurewebsites.net/catalog/compare) | Compare up to 3 same-category foods side by side per 100g/100ml |
 | **Personal Dietary Profile** | [`/personal/profile`](https://truelabel-dhrubo.azurewebsites.net/personal/profile) | Consumer allergen & dietary preference profile (Big-9 allergens, 7 lifestyles, nutrition thresholds) |
 | **Compatibility Checker** | [`/personal/compatibility`](https://truelabel-dhrubo.azurewebsites.net/personal/compatibility) | Dual-basis nutrition & dietary compatibility checker (per-serving / per-100g) |
@@ -88,9 +89,9 @@
 | **Sprint 1** | Done | F01 (food catalog discovery & management), F06 (certification & licence verification), F11 (credibility-weighted reviews), F13 (complaint & counterfeit reporting), F16 (food preference & allergen profile) |
 | **Sprint 2** | Done | F03 (ingredient, additive & allergen analysis), F04 (explainable 0–100 food quality score), F07 (batch, manufacturing & expiry checker), F17 (better-fit recommendations), F18 (compatibility checker), N5 (community portal & expert Q&A) |
 | **Sprint 3** | Done | F05 (same-category comparison), F08 (recalls & safety alerts), F12 (moderation workflow), F14 (report investigation & tracking), F20 (watchlist, scan history & change alerts), F21 (formulation & label version tracking), N4 (weekly diet plan generator), N6 (health & food blog/vlog) |
-| **Sprint 4** | In Progress | **Done:** N3 (recovery diet plan + medical-help gate), Admin/Inspector `DietTemplate` governance (`/admin/diet-templates`), F20 scheduled cron jobs (`@nestjs/schedule`), Medium-style Journal UI, PostgreSQL migration CLI.<br/>**Remaining:** F10 (safety analytics dashboard), F24 (label OCR service), N1 (intake log), N2 (harmful-intake detection) |
+| **Sprint 4** | In Progress | **Done:** F24 (food-label OCR service + manual fallback & read-only F03 analysis — merged, photo OCR off by default pending faculty/deployment approval), N3 (recovery diet plan + medical-help gate), Admin/Inspector `DietTemplate` governance (`/admin/diet-templates`), F20 scheduled cron jobs (`@nestjs/schedule`), Medium-style Journal UI, PostgreSQL migration CLI.<br/>**Remaining:** F10 (safety analytics dashboard), N1 (intake log), N2 (harmful-intake detection) |
 
-> **Note:** N5, F17, and F18 were planned for Sprint 3 in the project proposal but completed in Sprint 2; F11 and F13 were completed in Sprint 1. N3 ships with a typed `HarmfulIntakeAlertEvent` hook so Member B's N2 plugs in directly once merged.
+> **Note:** N5, F17, and F18 were planned for Sprint 3 in the project proposal but completed in Sprint 2; F11 and F13 were completed in Sprint 1. N3 ships with a typed `HarmfulIntakeAlertEvent` hook so Member B's N2 plugs in directly once merged. F24 requires no database migration and leaves official catalog records and F04 score snapshots unchanged.
 
 ---
 
@@ -111,6 +112,7 @@ Built with **NestJS**, **TypeORM**, **Handlebars (SSR)**, and **PostgreSQL (Supa
 - **Explainable 0–100 Quality Score (`F04`)**: Computes a reproducible 5-pillar weighted score with admin-configurable weights (`/admin/scoring`), `FoodScoreSnapshot` audit history, provisional labels, and statutory quarantine caps on banned foods.
 - **Same-Category Food Comparison (`F05`)**: Compares up to three foods in the same category (`/catalog/compare` + floating comparison tray) across score pillars, standardized per-100g/100ml nutrition, ingredients, allergens, and certifications.
 - **Formulation & Label Change Tracking (`F21`)**: Stores versioned snapshots (`FoodProductVersion`) of ingredient lists and nutrition panels with diffs highlighting added/removed allergens and flagged additives.
+- **Food-Label OCR & Read-Only Label Analysis (`F24`)**: Authenticated consumers and manufacturers extract label text from JPEG/PNG photos via an isolated Python **FastAPI + Tesseract** microservice (`ocr-service/`), review/correct text before analysis with a review token, and receive read-only `F03` rule screening — preserving conflicting nutrient quantities, surfacing unresolved allergen declarations, never inventing nutrient values, and never modifying catalog records or `F04` scores. Includes low-confidence/outage manual entry fallback, rate limiting, and no service-worker caching of `/catalog/label-ocr`. Photo extraction defaults to **`OCR_ENABLED=false`** until faculty approval and private service deployment.
 
 ### 2. Personalized Allergen Profiling, Compatibility, Recommendations & Watchlist (`personal-food`)
 - **Saved Health, Allergen & Metabolic Profiles (`F16` & `N4` Foundation)**: Consumers configure Big-9 allergens, **7 dietary lifestyles** (`Vegan`, `Vegetarian`, `Gluten-Free`, `Dairy-Free`, `Halal`, `Kosher`, `Keto`), custom avoided ingredients, per-serving nutrient thresholds (`maxSugarPerServing`, `maxSodiumPerServing`, `maxSaturatedFatPerServing`, `minProteinPerServing`, `minFiberPerServing`), and body metrics (Mifflin-St Jeor BMR/TDEE, macro splits, WHO daily ceilings, and clinical safe-floor/pediatric advisories). Contradicting ingredients are flagged even when a product claims a conflicting dietary tag.
@@ -120,7 +122,7 @@ Built with **NestJS**, **TypeORM**, **Handlebars (SSR)**, and **PostgreSQL (Supa
 
 ### 3. Weekly & Recovery Diet Plans + Template Governance (`diet` & `admin`)
 - **Weekly Diet Plan Generator (`N4`)**: Builds 7-day × 4-meal plans (`/diet/plans`) from active, conflict-free catalog foods calibrated to Mifflin-St Jeor targets, with `<18` / safe-floor blocking advisories, swaps within `±15%` daily tolerance, clamped pagination, and meal check-off adherence tracking (extensible hook ready for `N1`).
-- **Recovery Diet Plan (`N3`)**: Generates short **1–3 day** corrective meal schedules (`/diet/recovery`) from approved, cited recovery templates after nutrient-overload alerts (sodium, sugar, saturated fat, calories). **Safety gate:** `allergen_reaction`, `recall_contamination`, and `expired_or_flagged_batch` alerts strictly block plan generation and render urgent **"Seek medical help"** guidance instead. Includes an `@OnEvent(DOMAIN_EVENTS.HARMFUL_INTAKE_ALERT_CREATED)` hook ready for Member B's `N2`.
+- **Recovery Diet Plan (`N3`)**: Generates short **1–3 day** corrective meal schedules (`/diet/recovery`) from approved, cited recovery templates after nutrient-overload alerts (sodium, sugar, saturated fat, calories) with working meal check-off and swap return flows. **Safety gate:** `allergen_reaction`, `recall_contamination`, and `expired_or_flagged_batch` alerts strictly block plan generation and render urgent **"Seek medical help"** guidance instead. Includes an `@OnEvent(DOMAIN_EVENTS.HARMFUL_INTAKE_ALERT_CREATED)` hook ready for Member B's `N2`.
 - **Admin & Inspector `DietTemplate` Governance (`/admin/diet-templates`)**: Admins create/pause sourced weekly and recovery templates (macro splits must sum to `100%`, recovery durations `1–3` days); Inspectors and Admins review and approve/return templates with audit timestamps. Only approved, active templates are used to generate plans.
 
 ### 4. Food Safety Documents, Batches, Recalls & Licence Verification (`food-safety`)
@@ -141,8 +143,8 @@ Built with **NestJS**, **TypeORM**, **Handlebars (SSR)**, and **PostgreSQL (Supa
 
 ### 7. Role-Tailored Navigation, Security & Offline PWA (`identity` & `common`)
 - **Four Dedicated Role Workspaces**: Tailored dashboards and menus for **Consumers**, **Food Manufacturers**, **Safety Inspectors**, and **System Administrators**.
-- **Defense-in-Depth Security**: Session auth (`bcryptjs`), `@Roles(...)` RBAC guards, CSRF protection, auth rate limiting, and friendly 401/403/404/400 views.
-- **Offline Grocery-Aisle PWA & Dark Mode**: Service worker (`public/sw.js`), offline product snapshots, and instant Light/Dark switching without FOUC.
+- **Defense-in-Depth Security**: Session auth (`bcryptjs`), `@Roles(...)` RBAC guards, CSRF protection, auth rate limiting, auto-dismissing single flash banners (with `history.replaceState` cleanup), and friendly 401/403/404/400 views.
+- **Offline Grocery-Aisle PWA & Dark Mode**: Service worker (`public/sw.js`, excluding private `/catalog/label-ocr`), offline product snapshots, and instant Light/Dark switching without FOUC.
 
 ---
 
@@ -250,15 +252,17 @@ TrueLabel/
 ├── database/migrations/                # Versioned idempotent SQL migrations (incl. N3/diet templates)
 ├── docs/
 │   ├── guides/                         # GIT_WORKFLOW_GUIDE.md, IMPLEMENTATION_PLAN.md, README_F11_F13.md
+│   ├── sprint4/                        # F24 bilingual guides, API/test/quality docs, 65 viva Q&A & screenshots
 │   └── CODEBASE_GUIDE.pdf / .tex       # Architecture documentation & feature guides
+├── ocr-service/                        # Isolated Python FastAPI + Tesseract service for F24 (no DB/writes)
 ├── public/
 │   ├── css/style.css                   # Custom editorial typography, FDA panel, scanner animations & dark mode
-│   ├── js/                             # Barcode OCR scanner, food picker, serving scaler, compare tray, offline & push
+│   ├── js/                             # Barcode OCR scanner, label OCR UI, food picker, serving scaler, compare tray, offline & push
 │   ├── images/                         # Brand logos, emblem marks & hero media
 │   ├── push/onesignal/                 # OneSignal push service worker
 │   ├── sw.js                           # Offline resilience service worker
 │   └── favicon.png                     # Site favicon
-└── test/                               # End-to-end integration test suites (10 E2E suites)
+└── test/                               # End-to-end (11 E2E suites), client UI & browser QA harnesses
 ```
 
 ---
@@ -270,7 +274,7 @@ TrueLabel/
 | **Backend Framework** | NestJS 10, Express, TypeScript 5.7, `@nestjs/schedule`, `@nestjs/event-emitter` |
 | **Server-Side Views** | Handlebars (`hbs`) with custom domain helpers |
 | **Styling & Design** | Pre-compiled Tailwind CSS + custom editorial, scanner & dark-mode CSS (`public/css/style.css`) |
-| **Barcode OCR & PWA** | Client-side Tesseract.js OCR + native `BarcodeDetector` fallback, Service Worker (`public/sw.js`), OneSignal Web Push |
+| **Barcode & Label OCR** | Client-side Tesseract.js + native `BarcodeDetector` fallback (`/catalog/scan`); isolated Python 3.12 FastAPI + Tesseract 5.x service (`ocr-service/`, `F24`, off by default) |
 | **Database & ORM** | PostgreSQL (Supabase) via TypeORM 0.3, with zero-config `sql.js` (SQLite) offline fallback |
 | **File Storage** | Supabase Private Storage Bucket (`report-evidence`) with local private fallback |
 | **Authentication & Security** | `express-session`, `bcryptjs`, `class-validator`, CSRF Guard, RBAC RolesGuard |
@@ -307,6 +311,13 @@ cp .env.example .env
 | `DATABASE_URL` | Optional | PostgreSQL / Supabase connection URI (falls back to local `sql.js` if omitted) |
 | `DB_SYNC` | No | Set `false` in production to rely on SQL migrations in `database/migrations/` |
 | `DISABLE_CRON` | No | Set `true` to disable F20 scheduled cron jobs (`f20-cert-expiry-sync`, `f20-weekly-digest`) |
+| `OCR_ENABLED` | No | `F24` photo OCR toggle (default: `false`; manual label entry stays enabled) |
+| `OCR_SERVICE_URL` | Optional | Private base URL of the `ocr-service/` FastAPI server (e.g. `http://127.0.0.1:8000`) |
+| `OCR_SERVICE_TOKEN` | Optional | Shared bearer token matching `ocr-service/` (server-only secret) |
+| `OCR_TIMEOUT_MS` | No | End-to-end NestJS OCR client timeout in ms (default: `15000`) |
+| `OCR_CONFIDENCE_THRESHOLD` | No | Initial review warning threshold (default: `75`) |
+| `OCR_MAX_FILE_SIZE_MB` | No | Max JPEG/PNG upload size in MiB (default: `5`) |
+| `OCR_MAX_PIXELS` | No | Max decoded image pixels (default: `20000000`) |
 | `SUPABASE_URL` | Optional | Supabase project URL |
 | `SUPABASE_ANON_KEY` | Optional | Supabase anonymous public key |
 | `SUPABASE_SERVICE_ROLE_KEY` | Optional | Server-only key for private `report-evidence` photo uploads (never exposed to browser) |
@@ -388,8 +399,9 @@ npm test
 npm run test:e2e
 ```
 
-- **75 unit test suites** (`660` unit tests in `src/**/*.spec.ts`)
-- **10 E2E integration test suites** (`test/catalog.e2e-spec.ts`, `test/community-workflows.e2e-spec.ts`, `test/f17-recommendations.e2e-spec.ts`, `test/f18-compatibility.e2e-spec.ts`, `test/f21-n6-sprint3.e2e-spec.ts`, `test/n3-recovery-diet.e2e-spec.ts`, `test/n4-diet-plan.e2e-spec.ts`, `test/n5-community.e2e-spec.ts`, `test/personal-food.e2e-spec.ts`, `test/safety.e2e-spec.ts`)
+- **88 unit test suites** (`734` unit tests in `src/**/*.spec.ts`)
+- **11 E2E integration test suites** (`test/catalog.e2e-spec.ts`, `test/community-workflows.e2e-spec.ts`, `test/f17-recommendations.e2e-spec.ts`, `test/f18-compatibility.e2e-spec.ts`, `test/f21-n6-sprint3.e2e-spec.ts`, `test/f24-label-ocr.e2e-spec.ts`, `test/n3-recovery-diet.e2e-spec.ts`, `test/n4-diet-plan.e2e-spec.ts`, `test/n5-community.e2e-spec.ts`, `test/personal-food.e2e-spec.ts`, `test/safety.e2e-spec.ts`)
+- **F24 Python OCR & Client QA** (verified on PR #57): `56` pytest tests in `ocr-service/tests/` (Ruff checks clean), `7` client UI tests in `test/f24-client-ui.test.cjs`, and responsive Chromium QA harness `test/f24-browser-qa.py`
 
 ---
 
@@ -402,6 +414,7 @@ npm run test:e2e
 | **Auth** | `GET/POST /auth/login`, `GET/POST /auth/register`, `POST /auth/logout` | Public / Auth | Session authentication |
 | **Dashboards** | `GET /dashboard` (`consumer`, `manufacturer`, `inspector`, `admin`) | Role-gated | Role-tailored workspaces & admin user CRUD |
 | **Catalog** | `GET /catalog`, `/catalog/scan`, `/catalog/compare`, `/catalog/product/:id`, `/catalog/product/:id/versions`, `/catalog/barcode/:barcode` | Public | Food discovery, OCR scanner, comparison, scoring, nutrition & version history |
+| **Label OCR (F24)** | `GET /catalog/label-ocr`, `POST /catalog/label-ocr/extract`, `POST /catalog/label-ocr/confirm` | Consumer, Manufacturer | Photo extraction (gated by `OCR_ENABLED`), text correction & read-only F03 analysis |
 | **Catalog Manage** | `GET/POST /catalog/manage/create`, `/:id/edit`, `/:id/archive`, `/:id/ban`, `/:id/unban`, `/:id/delete` | Manufacturer, Admin | Product lifecycle & regulatory ban governance |
 | **Personal Food** | `GET/POST /personal/profile`, `GET /personal/compatibility`, `GET /personal/recommendations`, `GET/POST /personal/watchlist*`, `GET/POST /personal/history*`, `GET/POST /personal/notifications*` | Consumer, Admin | Dietary profile, compatibility checker, recommendations, watchlist, scan history & change alerts |
 | **Weekly Diet Plans** | `GET /diet/plans`, `POST /diet/plans/generate`, `GET /diet/plans/:id`, `GET/POST /diet/plans/:id/items/:itemId/swap`, `POST .../toggle`, `POST .../archive` | Consumer | Personalized 7-day × 4-meal diet plans, swaps & adherence |
@@ -413,6 +426,18 @@ npm run test:e2e
 | **Journal (Blog/Vlog)** | `GET /blog`, `GET /blog/post/:slug`, `GET/POST /blog/admin*` | Public / Admin | Medium-style articles, YouTube/Vimeo vlogs & editorial management |
 
 </details>
+
+---
+
+## F24 Food-label OCR (Member C, Sprint 4)
+
+Merged via PR #57 with **no new database tables or migrations**. The isolated Python **FastAPI + Tesseract** service lives in [`ocr-service/`](./ocr-service/) and performs text extraction only (no database, scoring, catalog writes, or external API calls).
+
+- **Setup & API:** [OCR service setup](./ocr-service/README.md) · [API documentation](./docs/sprint4/F24_API_DOCUMENTATION.md)
+- **Walkthrough & Viva:** [F24 File Map](./docs/sprint4/F24_FILE_MAP.md) · [Bilingual logic guide](./docs/sprint4/F24_LOGIC_EXPLANATION.md) · [Request flow](./docs/sprint4/F24_REQUEST_FLOW.md) · [65 viva questions](./docs/sprint4/F24_VIVA_PREPARATION.md)
+- **QA & Governance:** [Test evidence](./docs/sprint4/F24_TEST_REPORT.md) · [Code quality report](./docs/sprint4/F24_CODE_QUALITY_REPORT.md) · [Demo script](./docs/sprint4/F24_DEMO_SCRIPT.md) · [Screenshots](./docs/sprint4/screenshots/README.md) · [AI usage disclosure](./docs/sprint4/F24_AI_USAGE_DISCLOSURE.md)
+
+> Photo OCR stays `OCR_ENABLED=false` until faculty approval of the Python/Tesseract exception and private OCR service deployment are confirmed; manual label entry and read-only `F03` analysis work without it.
 
 ---
 
@@ -428,7 +453,3 @@ Developed as part of **CSE470 — Software Engineering** at **BRAC University (G
   <br />
   <sub>Built with care by Team TrueLabel &middot; <a href="https://truelabel-dhrubo.azurewebsites.net/">truelabel-dhrubo.azurewebsites.net</a></sub>
 </div>
-
-## F24 Food-label OCR — Member C, Sprint 4
-
-For local/staging configuration and the Python service, see [OCR service setup](ocr-service/README.md). For the code walkthrough, start with [F24 File Map](docs/sprint4/F24_FILE_MAP.md), [bilingual logic guide](docs/sprint4/F24_LOGIC_EXPLANATION.md), and [viva questions](docs/sprint4/F24_VIVA_PREPARATION.md). [API documentation](docs/sprint4/F24_API_DOCUMENTATION.md), [test evidence](docs/sprint4/F24_TEST_REPORT.md), [code quality report](docs/sprint4/F24_CODE_QUALITY_REPORT.md), and [demo script](docs/sprint4/F24_DEMO_SCRIPT.md) describe the feature and outstanding approval/deployment gates. This feature does not modify verified catalog records or produce an official food-quality score.
